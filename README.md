@@ -19,6 +19,8 @@ Kernel built with NVME PCIe support but not tested
 
 HDMI-CEC support was built-in but not confirmed working
 
+Custom Recents application, works just like android's, double tap home (configurable in settings) to activate. works like nvidia shield's old recents but updated and shows live preview.
+
 On first startup the image automatically resizes the partitions to fill all available space
 
 Just dd if=lineageos.img of=/dev/yourdisk status=progress

@@ -3,6 +3,8 @@ LineageOS 24.0 TV for Raspberry Pi
 
 Stock (microg), Gapps Minimal, Gapps Full, and Google TV
 
+Only Google TV variant was tested and confirmed working
+
 AI Sloppified but works
 
 VLC in all images, F-Droid and Aurora Store in stock image

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     Copyright (C) 2026
+
+     SPDX-License-Identifier: Apache-2.0
+-->
+<permissions>
+    <privapp-permissions package="com.android.tv.recents">
+        <permission name="android.permission.GET_TASKS" />
+        <permission name="android.permission.REAL_GET_TASKS" />
+        <permission name="android.permission.REMOVE_TASKS" />
+        <permission name="android.permission.REORDER_TASKS" />
+        <permission name="android.permission.MANAGE_ACTIVITY_TASKS" />
+        <permission name="android.permission.READ_FRAME_BUFFER" />
+    </privapp-permissions>
+</permissions>

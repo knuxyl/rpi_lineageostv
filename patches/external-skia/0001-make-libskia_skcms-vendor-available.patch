@@ -1,0 +1,24 @@
+From 0c68611154c3bd9642eb2e05a86326c8ce7b4136 Mon Sep 17 00:00:00 2001
+From: Build <build@local>
+Date: Sat, 5 Dec 2026 12:58:26 -0600
+Subject: [PATCH] Make libskia_skcms available to vendor
+
+---
+ Android.bp | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/Android.bp b/Android.bp
+index ff23e96..f39608b 100644
+--- a/Android.bp
++++ b/Android.bp
+@@ -1157,6 +1157,7 @@ gensrcs {
+ 
+ cc_library_static {
+     name: "libskia_skcms",
++    vendor_available: true,
+     host_supported: true,
+     sdk_version: "current",
+     srcs: [
+-- 
+2.56.1
+

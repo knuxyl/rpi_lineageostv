@@ -1,0 +1,14 @@
+diff --git a/ffmpeg_utils/ffmpeg_hwaccel.c b/ffmpeg_utils/ffmpeg_hwaccel.c
+index 0000000..0000000 100644
+--- a/ffmpeg_utils/ffmpeg_hwaccel.c
++++ b/ffmpeg_utils/ffmpeg_hwaccel.c
+@@ -65,7 +65,8 @@ int ffmpeg_hwaccel_get_frame(AVCodecContext *avctx, AVFrame *frame) {
+ 
+     output->format = AV_PIX_FMT_YUV420P;
+     if (avctx->profile == AV_PROFILE_HEVC_MAIN_10) {
+-        output->format = AV_PIX_FMT_NV12;
++        // Main 10 HEVC is 10-bit; NV12 cannot receive it.
++        output->format = AV_PIX_FMT_P010;
+     }
+ 
+     err = av_hwframe_transfer_data(output, frame, 0);

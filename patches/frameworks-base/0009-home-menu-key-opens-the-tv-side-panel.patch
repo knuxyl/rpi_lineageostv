@@ -1,0 +1,69 @@
+--- a/services/core/java/com/android/server/policy/PhoneWindowManager.java
++++ b/services/core/java/com/android/server/policy/PhoneWindowManager.java
+@@ -673,6 +673,7 @@
+     private boolean mPendingKeyguardOccluded;
+ 
+     boolean mMenuPressed;
++    boolean mMenuHomePanelPressed;
+     Intent mHomeIntent;
+     Intent mCarDockIntent;
+     Intent mDeskDockIntent;
+@@ -2260,6 +2261,31 @@
+         }
+     }
+ 
++    /** True when the focused window belongs to the package that is the current HOME. */
++    private boolean isFocusedWindowHome(IBinder focusedToken) {
++        final KeyInterceptionInfo info =
++                mWindowManagerInternal.getKeyInterceptionInfoFromToken(focusedToken);
++        if (info == null) {
++            return false;
++        }
++        final PackageManager pm = mContext.getPackageManager();
++        final String[] packages = pm.getPackagesForUid(info.windowOwnerUid);
++        if (packages == null) {
++            return false;
++        }
++        final ResolveInfo home = pm.resolveActivity(mHomeIntent, PackageManager.MATCH_DEFAULT_ONLY);
++        if (home == null || home.activityInfo == null) {
++            return false;
++        }
++        final String homePackage = home.activityInfo.packageName;
++        for (String pkg : packages) {
++            if (homePackage.equals(pkg)) {
++                return true;
++            }
++        }
++        return false;
++    }
++
+     private void showSystemSettings(int displayId) {
+         startActivityAsUser(new Intent(android.provider.Settings.ACTION_SETTINGS),
+                 UserHandle.CURRENT_OR_SELF, displayId);
+@@ -3982,6 +4008,10 @@
+                     }
+                     if (repeatCount == 0) {
+                         mMenuPressed = true;
++                        mMenuHomePanelPressed = mHasFeatureLeanback
++                                && mMenuPressAction == Action.MENU
++                                && isFocusedWindowHome(focusedToken);
+                     } else if (longPress) {
++                        mMenuHomePanelPressed = false;
+                         if (!keyguardOn && mMenuLongPressAction != Action.NOTHING) {
+                             if (mMenuLongPressAction != Action.APP_SWITCH) {
+@@ -4001,8 +4031,14 @@
+                         cancelPreloadRecentApps();
+                     }
+                     mMenuPressed = false;
++                    final boolean openHomePanel = mMenuHomePanelPressed;
++                    mMenuHomePanelPressed = false;
+                     if (!canceled) {
+-                        performKeyAction(mMenuPressAction, event);
++                        if (openHomePanel) {
++                            toggleNotificationPanel();
++                        } else {
++                            performKeyAction(mMenuPressAction, event);
++                        }
+                     }
+                 }
+ 

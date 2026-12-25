@@ -1,0 +1,56 @@
+From 5c1b237f658c9177d6f4187c5b0b73713bbe43ed Mon Sep 17 00:00:00 2001
+From: Build <build@local>
+Date: Sat, 5 Dec 2026 13:20:31 -0600
+Subject: [PATCH] Define the prebuilt Raspberry Pi kernel for LineageOS
+
+---
+ BoardConfig.mk | 6 ++++++
+ device.mk      | 3 +--
+ 2 files changed, 7 insertions(+), 2 deletions(-)
+
+diff --git a/BoardConfig.mk b/BoardConfig.mk
+index acefd74..f404d06 100644
+--- a/BoardConfig.mk
++++ b/BoardConfig.mk
+@@ -25,6 +25,15 @@ TARGET_SCREEN_DENSITY := 240
+ # Kernel
+ BOARD_CUSTOM_BOOTIMG := true
+ BOARD_CUSTOM_BOOTIMG_MK := $(DEVICE_PATH)/mkbootimg.mk
++# The build stages the source-built Raspberry Pi 5 kernel under build/kernel.
++# The explicit environment variable prevents an accidental fallback to the
++# repository's prebuilt kernel tree.
++ifeq ($(strip $(LINEAGEOSTV_KERNEL_OUT)),)
++$(error LINEAGEOSTV_KERNEL_OUT must point at the source-built Pi 5 kernel directory)
++endif
++TARGET_PREBUILT_KERNEL := $(LINEAGEOSTV_KERNEL_OUT)/Image
++TARGET_FORCE_PREBUILT_KERNEL := true
++BOARD_KERNEL_IMAGE_NAME := Image
+ # loglevel=3 keeps the 115200-baud debug UART from blocking boot on about 900 printed lines;
+ # dmesg keeps everything. The device tree writes this single line to /boot/cmdline.txt.
+ BOARD_KERNEL_CMDLINE := console=ttyAMA10,115200 androidboot.hardware=rpi5 androidboot.verifiedbootstate=orange loglevel=3
+diff --git a/mkbootimg.mk b/mkbootimg.mk
+index 8bb1d34..74c9e21 100644
+--- a/mkbootimg.mk
++++ b/mkbootimg.mk
+@@ -7,3 +7,3 @@
+-KERNEL_PATH := device/brcm/rpi5-kernel
++KERNEL_PATH := $(LINEAGEOSTV_KERNEL_OUT)
+ 
+ BOOT_FILES := $(wildcard $(DEVICE_PATH)/boot/*)
+diff --git a/device.mk b/device.mk
+index f65b846..acfadee 100644
+--- a/device.mk
++++ b/device.mk
+@@ -109,8 +109,7 @@ PRODUCT_PACKAGES += \
+     com.android.hardware.health.rpi
+ 
+ # Kernel
+-PRODUCT_COPY_FILES += \
+-    $(DEVICE_PATH)-kernel/Image:$(PRODUCT_OUT)/kernel
++# LineageOS's kernel task copies TARGET_PREBUILT_KERNEL to $(PRODUCT_OUT)/kernel.
+ 
+ # Keymint
+ PRODUCT_PACKAGES += \
+-- 
+2.56.1
+

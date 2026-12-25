@@ -1,0 +1,74 @@
+From fb4036f30312c7936ba12c9b37e141cede78fbbe Mon Sep 17 00:00:00 2001
+From: test <test@localhost>
+Date: Sat, 5 Dec 2026 14:42:08 -0600
+Subject: [PATCH] Give Mesa's Vulkan modules the cutils headers
+
+---
+ Android.bp | 9 +++++++--
+ 1 file changed, 7 insertions(+), 2 deletions(-)
+
+diff --git a/Android.bp b/Android.bp
+index 8691756..6ec2b06 100644
+--- a/Android.bp
++++ b/Android.bp
+@@ -2143,7 +2143,7 @@ cc_library_static {
+         "src/vulkan/util",
+         "src/vulkan/wsi",
+     ],
+-    header_libs: ["libdrm_headers"],
++    header_libs: ["libdrm_headers", "libcutils_headers"],
+     defaults: ["mesa3d-rpi-defaults"],
+ }
+ 
+@@ -2186,6 +2186,7 @@ cc_library_static {
+         "src/compiler/nir",
+         "src/vulkan/util",
+     ],
++    header_libs: ["libcutils_headers"],
+     defaults: ["mesa3d-rpi-defaults"],
+ }
+ 
+@@ -2242,6 +2243,7 @@ cc_library_static {
+         "src/vulkan/runtime",
+         "src/vulkan/util",
+     ],
++    header_libs: ["libcutils_headers"],
+     defaults: ["mesa3d-rpi-defaults"],
+ }
+ 
+@@ -2335,6 +2337,7 @@ cc_library_static {
+         "src/vulkan/util",
+     ],
+     header_libs: [
++        "libcutils_headers",
+         "hwvulkan_headers",
+         "libdrm_headers",
+     ],
+@@ -2381,7 +2384,7 @@ cc_library_static {
+         "src/vulkan/runtime",
+         "src/vulkan/util",
+     ],
+-    header_libs: ["libdrm_headers"],
++    header_libs: ["libdrm_headers", "libcutils_headers"],
+     defaults: ["mesa3d-rpi-defaults"],
+ }
+ 
+@@ -2512,6 +2515,7 @@ cc_library_static {
+         "src/vulkan/wsi",
+     ],
+     header_libs: [
++        "libcutils_headers",
+         "hwvulkan_headers",
+         "libdrm_headers",
+     ],
+@@ -2645,6 +2649,7 @@ cc_library_static {
+         "src/vulkan/wsi",
+     ],
+     header_libs: [
++        "libcutils_headers",
+         "hwvulkan_headers",
+         "libdrm_headers",
+     ],
+-- 
+2.56.1
+

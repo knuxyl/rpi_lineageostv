@@ -1,0 +1,19 @@
+diff --git a/configs/privapp-permissions-setupwraith.xml b/configs/privapp-permissions-setupwraith.xml
+new file mode 100644
+--- /dev/null
++++ b/configs/privapp-permissions-setupwraith.xml
+@@ -0,0 +1,6 @@
++<?xml version="1.0" encoding="utf-8"?>
++<permissions>
++    <privapp-permissions package="com.google.android.tungsten.setupwraith">
++        <permission name="android.permission.NETWORK_SETUP_WIZARD"/>
++    </privapp-permissions>
++</permissions>
+diff --git a/device.mk b/device.mk
+--- a/device.mk
++++ b/device.mk
+@@ -234,2 +234,4 @@
+ PRODUCT_COPY_FILES += \
+     $(DEVICE_PATH)/resize/rpi5-resize.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/rpi5-resize.rc
++PRODUCT_COPY_FILES += \
++    $(DEVICE_PATH)/configs/privapp-permissions-setupwraith.xml:$(TARGET_COPY_OUT_PRODUCT)/etc/permissions/privapp-permissions-setupwraith.xml

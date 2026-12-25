@@ -1,0 +1,252 @@
+diff --git a/bluetooth/Android.bp b/bluetooth/Android.bp
+index 9d8d138..ea34169 100644
+--- a/bluetooth/Android.bp
++++ b/bluetooth/Android.bp
+@@ -54,3 +54,18 @@ apex {
+         "android.hardware.bluetooth-service.rpi.xml",
+     ],
+ }
++
++
++// The Pi 5 Bluetooth controller sits behind the BCM7271 8250 UART.  Its
++// device-tree bluetooth child normally makes serial_core register a serdev
++// controller, so hci_bcm registers hci0 by itself.  This resident helper only
++// covers a port exposed as a tty: it sets the N_HCI line discipline.
++cc_binary {
++    name: "rpi5_btattach",
++    srcs: ["btattach/btattach.c"],
++    vendor: true,
++    cflags: [
++        "-Wall",
++        "-Werror",
++    ],
++}
+diff --git a/bluetooth/btattach/btattach.c b/bluetooth/btattach/btattach.c
+new file mode 100644
+index 0000000..1fd3432
+--- /dev/null
++++ b/bluetooth/btattach/btattach.c
+@@ -0,0 +1,173 @@
++/*
++ * Attach the Raspberry Pi 5 Bluetooth controller to the kernel HCI stack.
++ *
++ * The CYW43455 Bluetooth side of the wireless module is wired to the BCM7271
++ * UART.  On the Pi 5 device tree that UART has a "bluetooth" child, so
++ * serial_core registers a serdev controller and hci_bcm binds it: the kernel
++ * creates hci0 by itself and this helper has nothing to do.  It is only the
++ * fallback for a port exposed as a tty, where no serdev client exists.
++ *
++ * This tool performs the userspace half of what btattach does: it finds the
++ * UART through the device tree, sets the N_HCI line discipline and selects the
++ * Broadcom protocol.  The kernel's hci_uart driver then runs the Broadcom
++ * firmware setup (the firmware is linked into the kernel) and registers hci0.
++ *
++ * The tty must stay open: closing it closes the line discipline and removes
++ * the HCI device again, so this process remains resident after attaching.
++ */
++
++#define _GNU_SOURCE
++
++#include <dirent.h>
++#include <errno.h>
++#include <fcntl.h>
++#include <limits.h>
++#include <stdio.h>
++#include <string.h>
++#include <sys/ioctl.h>
++#include <termios.h>
++#include <unistd.h>
++
++/* init redirects the service's stderr to the kernel log (stdio_to_kmsg), so
++ * plain stdio keeps these diagnostics alongside the rest of the boot log. */
++#define LOGI(...) do { fprintf(stderr, "I rpi5-btattach: " __VA_ARGS__); fputc('\n', stderr); } while (0)
++#define LOGE(...) do { fprintf(stderr, "E rpi5-btattach: " __VA_ARGS__); fputc('\n', stderr); } while (0)
++
++/* From drivers/bluetooth/hci_uart.h; the ioctl argument is the protocol id. */
++#ifndef N_HCI
++#define N_HCI 15
++#endif
++#define HCIUARTSETPROTO _IOW('U', 200, int)
++#define HCIUARTGETDEVICE _IOR('U', 202, int)
++#define HCI_UART_BCM 7
++
++#define MAX_ATTEMPTS 30
++#define RETRY_SECONDS 2
++
++static int find_bluetooth_tty(char *path, size_t path_size) {
++    DIR *dir = opendir("/sys/class/tty");
++    if (dir == NULL) {
++        LOGE("cannot open /sys/class/tty: %s", strerror(errno));
++    } else {
++        struct dirent *entry;
++        while ((entry = readdir(dir)) != NULL) {
++            if (entry->d_name[0] == '.') {
++                continue;
++            }
++            char node[PATH_MAX];
++            snprintf(node, sizeof(node), "/sys/class/tty/%s/device/of_node/bluetooth",
++                     entry->d_name);
++            if (access(node, F_OK) == 0) {
++                snprintf(path, path_size, "/dev/%s", entry->d_name);
++                closedir(dir);
++                LOGI("Bluetooth UART is %s (device tree node %s)", path, node);
++                return 0;
++            }
++        }
++        closedir(dir);
++    }
++
++    /* Fallbacks for a device tree without the of_node link.  serdev owns the
++     * port on this board, so these names apply only when no tty exists for it;
++     * the 8250 driver names that port ttyS0, and ttyAMA0 covers a
++     * configuration that routes the controller to a PL011. */
++    const char *fallbacks[] = {"/dev/ttyS0", "/dev/ttyAMA0"};
++    for (size_t i = 0; i < sizeof(fallbacks) / sizeof(fallbacks[0]); i++) {
++        if (access(fallbacks[i], F_OK) == 0) {
++            snprintf(path, path_size, "%s", fallbacks[i]);
++            LOGI("using fallback Bluetooth UART %s", path);
++            return 0;
++        }
++    }
++    return -1;
++}
++
++/* The kernel's serdev path registers hci0 from the device-tree child before
++ * init runs; the UART then has no tty and there is nothing to attach. */
++static int hci_present(void) {
++    DIR *dir = opendir("/sys/class/bluetooth");
++    if (dir == NULL) {
++        return 0;
++    }
++    int found = 0;
++    struct dirent *entry;
++    while ((entry = readdir(dir)) != NULL) {
++        if (strncmp(entry->d_name, "hci", 3) == 0) {
++            found = 1;
++            break;
++        }
++    }
++    closedir(dir);
++    return found;
++}
++
++static int attach(const char *path) {
++    int fd = open(path, O_RDWR | O_NOCTTY | O_CLOEXEC);
++    if (fd < 0) {
++        LOGE("open %s: %s", path, strerror(errno));
++        return -1;
++    }
++
++    struct termios tio;
++    if (tcgetattr(fd, &tio) == 0) {
++        cfmakeraw(&tio);
++        cfsetispeed(&tio, B115200);
++        cfsetospeed(&tio, B115200);
++        /* Flow control stays off, matching the documented Pi 5 attach
++         * (-N / --noflowctl): the CTS line has no flow-control source.  The
++         * kernel only requires the driver's modem-control ops (not CRTSCTS),
++         * and hci_bcm drives RTS/CTS itself during setup. */
++        if (tcsetattr(fd, TCSANOW, &tio) != 0) {
++            LOGE("tcsetattr %s: %s", path, strerror(errno));
++        }
++    } else {
++        LOGE("tcgetattr %s: %s", path, strerror(errno));
++    }
++    tcflush(fd, TCIOFLUSH);
++
++    int ldisc = N_HCI;
++    if (ioctl(fd, TIOCSETD, &ldisc) < 0) {
++        LOGE("TIOCSETD(N_HCI) on %s: %s", path, strerror(errno));
++        close(fd);
++        return -1;
++    }
++
++    if (ioctl(fd, HCIUARTSETPROTO, HCI_UART_BCM) < 0) {
++        LOGE("HCIUARTSETPROTO(HCI_UART_BCM) on %s: %s", path, strerror(errno));
++        close(fd);
++        return -1;
++    }
++
++    int device = ioctl(fd, HCIUARTGETDEVICE);
++    if (device < 0) {
++        LOGE("HCIUARTGETDEVICE on %s: %s", path, strerror(errno));
++        close(fd);
++        return -1;
++    }
++
++    LOGI("attached hci%d on %s; holding the tty open", device, path);
++    return fd;
++}
++
++int main(void) {
++    char path[PATH_MAX];
++
++    for (int attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
++        if (hci_present()) {
++            LOGI("hci already registered by the kernel; nothing to attach");
++            return 0;
++        }
++        if (find_bluetooth_tty(path, sizeof(path)) == 0) {
++            int fd = attach(path);
++            if (fd >= 0) {
++                for (;;) {
++                    pause();
++                }
++            }
++        }
++        sleep(RETRY_SECONDS);
++    }
++
++    LOGE("no usable Bluetooth UART after %d attempts", MAX_ATTEMPTS);
++    return 1;
++}
+diff --git a/bluetooth/rpi5-btattach.rc b/bluetooth/rpi5-btattach.rc
+new file mode 100644
+index 0000000..98d7e15
+--- /dev/null
++++ b/bluetooth/rpi5-btattach.rc
+@@ -0,0 +1,11 @@
++# hci0 normally appears from the kernel's serdev path for the device-tree
++# bluetooth child.  This service covers a UART exposed as a tty instead: it
++# attaches the controller and stays resident holding the tty open.  It exits
++# at once when hci0 already exists, and oneshot keeps init from restarting it
++# then (a resident attach process is unaffected).
++service rpi5-btattach /vendor/bin/rpi5_btattach
++    class core
++    user root
++    group root bluetooth
++    oneshot
++    stdio_to_kmsg
+diff --git a/device.mk b/device.mk
+index cba5f07..c0a7028 100644
+--- a/device.mk
++++ b/device.mk
+@@ -219,3 +219,15 @@ PRODUCT_COPY_FILES += \
+     $(DEVICE_PATH)/cec/cecannounce.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/cecannounce.rc \
+     $(DEVICE_PATH)/cec/nobootanim.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/nobootanim.rc \
+     $(DEVICE_PATH)/addon.d/60-cec.sh:$(TARGET_COPY_OUT_SYSTEM)/addon.d/60-cec.sh
++
++# Bluetooth UART attach. On the Pi 5 device tree serial@7d50c000 has a
++# "bluetooth" child, so serial_core registers a serdev controller and the
++# built-in hci_bcm driver creates hci0 by itself. rpi5_btattach is the fallback
++# for a port exposed as a tty: it puts that tty into the N_HCI line discipline
++# and selects the Broadcom protocol, and the process holds the tty for the life
++# of the system because closing it detaches the controller again.
++PRODUCT_PACKAGES += \
++    rpi5_btattach
++
++PRODUCT_COPY_FILES += \
++    $(DEVICE_PATH)/bluetooth/rpi5-btattach.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/rpi5-btattach.rc
+diff --git a/lineage_rpi5_tv.mk b/lineage_rpi5_tv.mk
+index c9f2dc5..44256a1 100644
+--- a/lineage_rpi5_tv.mk
++++ b/lineage_rpi5_tv.mk
+@@ -34,3 +34,8 @@ PRODUCT_PACKAGES += webview_source
+ ifeq ($(LINEAGEOSTV_ADB_TCP),ON)
+ PRODUCT_VENDOR_PROPERTIES += persist.adb.tcp.port=5555
+ endif
++
++# Native file picker. DocumentsUI is the system document picker
++# (Storage Access Framework).
++PRODUCT_PACKAGES += \
++    DocumentsUI

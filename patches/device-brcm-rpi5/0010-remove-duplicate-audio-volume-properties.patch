@@ -1,0 +1,28 @@
+From d3eeb95f5423fc7472a5dbf9e5cd64d7fbce7af8 Mon Sep 17 00:00:00 2001
+From: test <test@localhost>
+Date: Sat, 5 Dec 2026 15:18:44 -0600
+Subject: [PATCH] Remove duplicate audio volume properties
+
+---
+ vendor.prop | 5 -----
+ 1 file changed, 5 deletions(-)
+
+diff --git a/vendor.prop b/vendor.prop
+index c5da817..6374420 100644
+--- a/vendor.prop
++++ b/vendor.prop
+@@ -1,11 +1,6 @@
+ # Audio
+ persist.vendor.audio.device=hdmi0
+ persist.vendor.audio.tinyalsa.simulate_input=true
+-# HDMI output is declared as a speaker, whose low volume steps are attenuated heavily
+-# (-40 dB at step 20 of 25). Start at full scale so HDMI is not effectively turned down;
+-# the TV's own volume control sets the listening level.
+-ro.config.media_vol_default=25
+-ro.config.media_vol_steps=25
+ 
+ # Bluetooth
+ bluetooth.device.class_of_device?=90,2,12
+-- 
+2.56.1
+

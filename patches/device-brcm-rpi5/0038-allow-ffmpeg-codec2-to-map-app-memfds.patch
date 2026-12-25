@@ -1,0 +1,23 @@
+Allow the FFmpeg Codec2 service to map memfds created by app clients
+
+With sys.use_memfd enabled every app shared buffer is an anonymous memfd
+labeled with the app's SELinux domain.  The AOSP software codec process
+(mediaswcodec) has an explicit allow for appdomain:memfd_file, but the
+vendor FFmpeg Codec2 service runs in the mediacodec domain and inherits no
+such rule.  Any app that uses c2.ffmpeg.* gets EACCES when the decoder maps
+its input buffers.  YouTube selects the high-rank FFmpeg AV1/VP9 decoders,
+so its video playback fails while AOSP-decoded streams still work.
+
+Add the same memfd access for mediacodec in the device policy.
+
+diff --git a/sepolicy/mediacodec.te b/sepolicy/mediacodec.te
+--- a/sepolicy/mediacodec.te
++++ b/sepolicy/mediacodec.te
+@@ -1,2 +1,7 @@
+ gpu_access(mediacodec)
+ get_prop(mediacodec, vendor_ffmpeg_config_prop)
++
++# The FFmpeg Codec2 service runs as mediacodec.  With sys.use_memfd, app
++# clients hand it input/output buffers as memfds created in their own domain;
++# map them like the AOSP software codec (mediaswcodec) already may.
++allow mediacodec appdomain:memfd_file { getattr read write map };

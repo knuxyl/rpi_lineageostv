@@ -1,0 +1,36 @@
+diff --git a/webview/Android.mk b/webview/Android.mk
+new file mode 100644
+--- /dev/null
++++ b/webview/Android.mk
+@@ -0,0 +1,31 @@
++#
++# Copyright (C) 2026 The LineageOS Project
++#
++# SPDX-License-Identifier: Apache-2.0
++#
++
++LOCAL_PATH := $(call my-dir)
++
++ifeq ($(strip $(LINEAGEOSTV_WEBVIEW_APK_REL)),)
++$(error LINEAGEOSTV_WEBVIEW_APK_REL must point at the source-built WebView APK relative to the AOSP root)
++endif
++
++include $(CLEAR_VARS)
++
++LOCAL_MODULE := webview_source
++LOCAL_MODULE_CLASS := APPS
++LOCAL_MODULE_TAGS := optional
++LOCAL_MODULE_SUFFIX := .apk
++LOCAL_SRC_FILES := ../../../../$(LINEAGEOSTV_WEBVIEW_APK_REL)
++LOCAL_CERTIFICATE := PRESIGNED
++LOCAL_PRODUCT_MODULE := true
++LOCAL_MODULE_PATH := $(TARGET_OUT_PRODUCT)/app/webview
++LOCAL_MULTILIB := 64
++LOCAL_MODULE_TARGET_ARCH := arm64
++LOCAL_PREBUILT_JNI_LIBS_arm64 := @lib/arm64-v8a/libwebviewchromium.so
++LOCAL_REQUIRED_MODULES := \
++    libwebviewchromium_loader \
++    libwebviewchromium_plat_support
++LOCAL_ENFORCE_USES_LIBRARIES := false
++
++include $(BUILD_PREBUILT)

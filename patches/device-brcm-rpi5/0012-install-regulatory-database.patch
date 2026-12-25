@@ -1,0 +1,27 @@
+From ed410587220697cb59f62b262bdd2658ebee6af4 Mon Sep 17 00:00:00 2001
+From: test <test@localhost>
+Date: Sat, 5 Dec 2026 15:49:01 -0600
+Subject: [PATCH] Install the wireless regulatory database
+
+---
+ device.mk | 4 +++-
+ 1 file changed, 3 insertions(+), 1 deletion(-)
+
+diff --git a/device.mk b/device.mk
+index 19005b7..cba5f07 100644
+--- a/device.mk
++++ b/device.mk
+@@ -195,7 +195,9 @@ PRODUCT_COPY_FILES += \
+     vendor/brcm/rpi5/proprietary/vendor/firmware/brcm/brcmfmac43455-sdio.bin:$(TARGET_COPY_OUT_VENDOR)/firmware/brcm/brcmfmac43455-sdio.bin \
+     vendor/brcm/rpi5/proprietary/vendor/firmware/brcm/brcmfmac43455-sdio.txt:$(TARGET_COPY_OUT_VENDOR)/firmware/brcm/brcmfmac43455-sdio.txt \
+     vendor/brcm/rpi5/proprietary/vendor/firmware/brcm/brcmfmac43455-sdio.clm_blob:$(TARGET_COPY_OUT_VENDOR)/firmware/brcm/brcmfmac43455-sdio.clm_blob \
+-    vendor/brcm/rpi5/proprietary/vendor/firmware/brcm/BCM4345C0.hcd:$(TARGET_COPY_OUT_VENDOR)/firmware/brcm/BCM4345C0.hcd
++    vendor/brcm/rpi5/proprietary/vendor/firmware/brcm/BCM4345C0.hcd:$(TARGET_COPY_OUT_VENDOR)/firmware/brcm/BCM4345C0.hcd \
++    vendor/brcm/rpi5/proprietary/vendor/firmware/regulatory.db:$(TARGET_COPY_OUT_VENDOR)/firmware/regulatory.db \
++    vendor/brcm/rpi5/proprietary/vendor/firmware/regulatory.db.p7s:$(TARGET_COPY_OUT_VENDOR)/firmware/regulatory.db.p7s
+ 
+ # HDMI-CEC and HDMI audio port following, One Touch Play and the boot animation opt-out.
+ # The copy rule keeps the mode of the source files, so the scripts install as 0755 in
+-- 
+2.56.1
+

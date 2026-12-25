@@ -1,0 +1,187 @@
+--- a/cec/cecannounce
++++ b/cec/cecannounce
+@@ -11,13 +11,12 @@
+ # while the TV is not on, and once the TV is on asks one last time so it switches to the Pi's input.
+ # It stops after MAX_S seconds, or when Android goes to sleep (someone turned the TV off).
+ #
+-# Log: tag cec-announce and /data/local/tmp/cecannounce.log (readable over adb).
++# Log: tag cec-announce.
+ #
+ # Undo: mount -o remount,rw /vendor
+ #       rm /vendor/bin/cecannounce /vendor/etc/init/cecannounce.rc; reboot
+ #
+ 
+-LOG=/data/local/tmp/cecannounce.log
+ POLL=3
+ MAX_S=60
+ 
+@@ -28,11 +27,6 @@
+ up() { cut -d' ' -f1 /proc/uptime; }
+ say() {
+   log -p i -t cec-announce "$*"
+-  echo "$(date '+%F %T') [+$(up) s] $*" >> $LOG
+-  chmod 644 $LOG 2>/dev/null
+-  if [ "$(wc -c < $LOG)" -gt 50000 ]; then
+-    tail -n 100 $LOG > $LOG.tmp && mv $LOG.tmp $LOG
+-  fi
+ }
+ 
+ # The TV's CEC power status as Android last heard it: 0 on, 1 standby, 2/3 changing, -1 or
+@@ -49,6 +43,12 @@
+   $CMD hdmi_control onetouchplay 2>&1 | tr '\n' ' '
+ }
+ 
++# Started from on boot, before Android reports boot_completed; wait for it so the wait below
++# begins once the framework is actually up.
++while [ "$(getprop sys.boot_completed)" != 1 ]; do
++  sleep 2
++done
++
+ # HdmiControlService is normally up by boot_completed; wait for it if not.
+ i=0
+ while [ $i -lt 30 ]; do
+--- a/cec/cecannounce.rc
++++ b/cec/cecannounce.rc
+@@ -7,5 +7,6 @@
+     oneshot
+     disabled
+ 
+-on property:sys.boot_completed=1
++# Started at boot; the script waits for boot_completed and HdmiControlService.
++on boot
+     start cecannounce
+--- a/cec/cecport.rc
++++ b/cec/cecport.rc
+@@ -6,5 +6,15 @@
+     group root
+     disabled
+ 
+-on property:sys.boot_completed=1
++# persist.sys.hdmi.keep_awake is a system property: init may set it, the vendor
++# script may not.  False lets the TV's <Standby> put Android to sleep.
++# Started at boot; the script waits for sys.boot_completed itself.
++on boot
++    setprop persist.sys.hdmi.keep_awake false
+     start cecport
++
++# The script may not set sys.powerctl (a system property), so it sets this
++# vendor property and init performs the reboot.
++on property:vendor.cec_port.reboot=1
++    setprop vendor.cec_port.reboot ""
++    setprop sys.powerctl reboot,cec-port
+--- a/sepolicy/file_contexts
++++ b/sepolicy/file_contexts
+@@ -17,6 +17,9 @@
+ # First-boot resize
+ /dev/block/mmcblk0    u:object_r:rpi5_disk:s0
+ /vendor/bin/rpi5-resize  u:object_r:rpi5_resize_exec:s0
++# CEC helpers
++/vendor/bin/cecport      u:object_r:cecport_exec:s0
++/vendor/bin/cecannounce  u:object_r:cecannounce_exec:s0
+ # The Pi 5 CMA heap is the display buffer heap.  Label it as the system heap
+ # so the platform surfaceflinger dmabuf rule covers it.  The system-heap type
+ # is also readable by app domains; a dedicated platform type would narrow that,
+--- a/sepolicy/property_contexts
++++ b/sepolicy/property_contexts
+@@ -7,6 +7,8 @@
+ 
+ # CEC
+ persist.vendor.hdmi.cec_device  u:object_r:vendor_hdmi_config_prop:s0
++persist.vendor.cec_port.guard   u:object_r:vendor_cec_port_prop:s0
++vendor.cec_port.reboot          u:object_r:vendor_cec_port_prop:s0
+ 
+ # FFmpeg
+ persist.vendor.ffmpeg_codec2.rank.audio  u:object_r:vendor_ffmpeg_config_prop:s0
+--- /dev/null
++++ b/sepolicy/cec.te
+@@ -0,0 +1,90 @@
++# The CEC helper scripts are shell scripts.  They need a domain of their own,
++# because init may not execute a plain vendor_file without a transition, and
++# they need to run system tools (toybox, dumpsys, cmd) and control services.
++
++type cecport, domain;
++type cecport_exec, exec_type, vendor_file_type, file_type;
++init_daemon_domain(cecport)
++
++type cecannounce, domain;
++type cecannounce_exec, exec_type, vendor_file_type, file_type;
++init_daemon_domain(cecannounce)
++
++# cecport writes the retry guard.  vendor_default_prop may not be set by a
++# vendor domain, so give the guard its own property type.
++vendor_internal_prop(vendor_cec_port_prop)
++
++# Run /system tools (toybox applets, dumpsys, cmd, service) without a
++# transition.  This is exempted by vendor_executes_system_violators.
++typeattribute cecport vendor_executes_system_violators;
++typeattribute cecannounce vendor_executes_system_violators;
++
++allow cecport toolbox_exec:file rx_file_perms;
++allow cecport shell_exec:file rx_file_perms;
++allow cecport system_file:file { r_file_perms execute execute_no_trans };
++allow cecport system_file:dir r_dir_perms;
++allow cecport system_lib_file:file { r_file_perms execute };
++allow cecport system_linker_exec:file { r_file_perms execute };
++allow cecport linkerconfig_file:file r_file_perms;
++allow cecport linkerconfig_file:dir r_dir_perms;
++allow cecport proc_mounts:file r_file_perms;
++
++allow cecannounce toolbox_exec:file rx_file_perms;
++allow cecannounce shell_exec:file rx_file_perms;
++allow cecannounce system_file:file { r_file_perms execute execute_no_trans };
++allow cecannounce system_file:dir r_dir_perms;
++allow cecannounce system_lib_file:file { r_file_perms execute };
++allow cecannounce system_linker_exec:file { r_file_perms execute };
++allow cecannounce linkerconfig_file:file r_file_perms;
++allow cecannounce linkerconfig_file:dir r_dir_perms;
++allow cecannounce proc_mounts:file r_file_perms;
++
++# dumpsys and cmd talk to audioserver and system_server.
++binder_use(cecport)
++allow cecport audioserver_service:service_manager find;
++allow cecport hdmi_control_service:service_manager find;
++allow cecport input_service:service_manager find;
++allow cecport power_service:service_manager find;
++binder_call(cecport, audioserver)
++binder_call(cecport, system_server)
++
++binder_use(cecannounce)
++allow cecannounce hdmi_control_service:service_manager find;
++allow cecannounce power_service:service_manager find;
++binder_call(cecannounce, system_server)
++
++# Logging through logd.
++allow cecport logdw_socket:unix_stream_socket connectto;
++allow cecannounce logdw_socket:unix_stream_socket connectto;
++
++# Properties the helpers read and write.
++set_prop(cecport, vendor_hdmi_config_prop)
++set_prop(cecport, vendor_audio_config_prop)
++set_prop(cecport, vendor_cec_port_prop)
++set_prop(cecport, ctl_start_prop)
++set_prop(cecport, ctl_stop_prop)
++get_prop(cecport, vendor_hdmi_config_prop)
++get_prop(cecport, vendor_audio_config_prop)
++get_prop(cecport, vendor_default_prop)
++get_prop(cecport, boot_status_prop)
++get_prop(cecannounce, vendor_hdmi_config_prop)
++get_prop(cecannounce, boot_status_prop)
++
++# HDMI port status, DRM information and the kernel wake lock.
++allow cecport sysfs:file r_file_perms;
++allow cecport sysfs:dir r_dir_perms;
++allow cecport sysfs_hdmi:file r_file_perms;
++allow cecport sysfs_wake_lock:file rw_file_perms;
++allow cecannounce sysfs:file r_file_perms;
++allow cecannounce sysfs:dir r_dir_perms;
++allow cecannounce sysfs_hdmi:file r_file_perms;
++
++# The connectors sit below /sys/devices/platform/gpu, labeled sysfs_gpu.
++allow cecport sysfs_gpu:dir r_dir_perms;
++allow cecport sysfs_gpu:file r_file_perms;
++allow cecannounce sysfs_gpu:dir r_dir_perms;
++allow cecannounce sysfs_gpu:file r_file_perms;
++
++# Process lookups (pidof reads /proc/<pid>/cmdline) for the framework restart.
++allow cecport proc:dir r_dir_perms;
++allow cecport proc:file r_file_perms;

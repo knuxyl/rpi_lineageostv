@@ -1,0 +1,28 @@
+diff --git a/device.mk b/device.mk
+--- a/device.mk
++++ b/device.mk
+@@ -210,5 +210,4 @@ PRODUCT_COPY_FILES += \
+     $(DEVICE_PATH)/cec/cecannounce:$(TARGET_COPY_OUT_VENDOR)/bin/cecannounce \
+     $(DEVICE_PATH)/cec/cecport.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/cecport.rc \
+     $(DEVICE_PATH)/cec/cecannounce.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/cecannounce.rc \
+-    $(DEVICE_PATH)/cec/nobootanim.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/nobootanim.rc \
+     $(DEVICE_PATH)/addon.d/60-cec.sh:$(TARGET_COPY_OUT_SYSTEM)/addon.d/60-cec.sh
+diff --git a/cec/nobootanim.rc b/cec/nobootanim.rc
+deleted file mode 100644
+--- a/cec/nobootanim.rc
++++ /dev/null
+@@ -1,4 +0,0 @@
+-# Skips the boot animation. Its play-until-complete ending (about 4-5 s) holds back
+-# sys.boot_completed and the launcher. Undo: delete /vendor/etc/init/nobootanim.rc.
+-on early-init
+-    setprop debug.sf.nobootanimation 1
+diff --git a/addon.d/60-cec.sh b/addon.d/60-cec.sh
+--- a/addon.d/60-cec.sh
++++ b/addon.d/60-cec.sh
+@@ -14,6 +14,5 @@ cat <<EOF
+ /vendor/bin/cecannounce
+ /vendor/etc/init/cecannounce.rc
+-/vendor/etc/init/nobootanim.rc
+ EOF
+ }
+ 

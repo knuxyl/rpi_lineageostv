@@ -1,0 +1,26 @@
+diff --git a/cc/config/global.go b/cc/config/global.go
+--- a/cc/config/global.go
++++ b/cc/config/global.go
+@@ -31,8 +31,9 @@ var (
+ 	// Flags used by lots of devices.  Putting them in package static variables
+ 	// will save bytes in build.ninja so they aren't repeated for every file
+ 	commonGlobalCflags = []string{
+-		// Enable some optimization by default.
+-		"-O2",
++		// The image targets one fixed CPU; optimize it for speed.  The few
++		// modules that need a smaller or debuggable build override this.
++		"-O3",
+ 
+ 		// Warnings enabled by default. Reference:
+ 		// https://clang.llvm.org/docs/DiagnosticsReference.html
+@@ -254,7 +255,10 @@ var (
+ 	// party code, try adding it to commonGlobalCflags first. Adding it here
+ 	// should be the last resort, because it prevents all code in Android from
+ 	// opting into the warning.
+ 	noOverrideGlobalCflags = []string{
++		// Keep the fixed Pi 5 optimization after any module cflags.
++		"-O3",
++
+ 		// Force treating some high severity warnings as errors.
+ 
+ 		// Detects things like 'int* x = &(a + b)'. This is an error by default,

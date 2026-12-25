@@ -1,0 +1,219 @@
+diff --git a/core/java/android/app/IActivityTaskManager.aidl b/core/java/android/app/IActivityTaskManager.aidl
+index ede8615..cae5f24 100644
+--- a/core/java/android/app/IActivityTaskManager.aidl
++++ b/core/java/android/app/IActivityTaskManager.aidl
+@@ -249,6 +249,19 @@ interface IActivityTaskManager {
+     @EnforcePermission(allOf={"MANAGE_ACTIVITY_TASKS", "READ_FRAME_BUFFER"})
+     ITaskSnapshotManager getTaskSnapshotManager();
+ 
++    /**
++     * Places a live mirror of one task's surface in a window the caller owns.
++     * x, y, width and height are the card rectangle in screen coordinates.
++     */
++    void updateTaskMirror(int taskId, int x, int y, int width, int height, float alpha,
++            float cornerRadius);
++
++    /** Removes the live mirror of one task. */
++    void removeTaskMirror(int taskId);
++
++    /** Removes every live mirror the caller placed. */
++    void removeAllTaskMirrors();
++
+     boolean supportsLocalVoiceInteraction();
+ 
+     // Requests the "Open in browser" education to be shown
+diff --git a/services/core/java/com/android/server/wm/ActivityTaskManagerService.java b/services/core/java/com/android/server/wm/ActivityTaskManagerService.java
+index e3ea345..359d15f 100644
+--- a/services/core/java/com/android/server/wm/ActivityTaskManagerService.java
++++ b/services/core/java/com/android/server/wm/ActivityTaskManagerService.java
+@@ -253,6 +253,7 @@ import android.util.proto.ProtoOutputStream;
+ import android.view.Display;
+ import android.view.RemoteAnimationAdapter;
+ import android.view.RemoteAnimationDefinition;
++import android.view.SurfaceControl;
+ import android.view.WindowManager;
+ import android.window.BackAnimationAdapter;
+ import android.window.BackNavigationInfo;
+@@ -2320,6 +2321,182 @@ public class ActivityTaskManagerService extends IActivityTaskManager.Stub {
+         }
+     }
+ 
++    /** A live mirror of one task's surface, placed in a window the caller owns. */
++    private static final class TaskMirror {
++        final int uid;
++        final SurfaceControl surface;
++        final WindowState host;
++        final IBinder client;
++        final IBinder.DeathRecipient death;
++
++        TaskMirror(int uid, SurfaceControl surface, WindowState host, IBinder client,
++                IBinder.DeathRecipient death) {
++            this.uid = uid;
++            this.surface = surface;
++            this.host = host;
++            this.client = client;
++            this.death = death;
++        }
++    }
++
++    /** Removes a mirror when the process that placed it dies. */
++    private final class TaskMirrorDeath implements IBinder.DeathRecipient {
++        private final int mTaskId;
++        private final int mUid;
++
++        TaskMirrorDeath(int taskId, int uid) {
++            mTaskId = taskId;
++            mUid = uid;
++        }
++
++        @Override
++        public void binderDied() {
++            synchronized (mGlobalLock) {
++                removeTaskMirrorLocked(mTaskId, mUid);
++            }
++        }
++    }
++
++    private final SparseArray<TaskMirror> mTaskMirrors = new SparseArray<>();
++
++    @Override
++    public void updateTaskMirror(int taskId, int x, int y, int width, int height, float alpha,
++            float cornerRadius) {
++        enforceTaskPermission("updateTaskMirror()");
++        if (taskId < 0 || width <= 0 || height <= 0) {
++            return;
++        }
++        final int uid = Binder.getCallingUid();
++        final int pid = Binder.getCallingPid();
++        synchronized (mGlobalLock) {
++            final Task task = mRootWindowContainer.anyTaskForId(taskId,
++                    MATCH_ATTACHED_TASK_OR_RECENT_TASKS);
++            if (task == null) {
++                removeTaskMirrorLocked(taskId, uid);
++                return;
++            }
++            final WindowState host = findCallerWindowLocked(pid, task.getDisplayId());
++            if (host == null) {
++                return;
++            }
++            TaskMirror mirror = mTaskMirrors.get(taskId);
++            if (mirror == null || mirror.uid != uid || mirror.host != host) {
++                if (mirror != null) {
++                    removeTaskMirrorLocked(taskId, mirror.uid);
++                }
++                final SurfaceControl source = task.getSurfaceControl();
++                final SurfaceControl hostSurface = host.getSurfaceControl();
++                if (source == null || hostSurface == null) {
++                    return;
++                }
++                // The mirror lives until the caller removes it, so it must also die
++                // with the caller's window; otherwise a killed process leaves its
++                // layers and this window reference in the service.
++                final IBinder client = host.mClient.asBinder();
++                final TaskMirrorDeath death = new TaskMirrorDeath(taskId, uid);
++                try {
++                    client.linkToDeath(death, 0);
++                } catch (RemoteException e) {
++                    // The window is already gone, so there is nothing to mirror into.
++                    return;
++                }
++                final SurfaceControl surface;
++                try {
++                    surface = SurfaceControl.mirrorSurface(source);
++                } catch (Throwable t) {
++                    Slog.w(TAG, "updateTaskMirror: cannot mirror task " + taskId, t);
++                    client.unlinkToDeath(death, 0);
++                    return;
++                }
++                surface.setUnreleasedWarningCallSite(
++                        "ActivityTaskManagerService.updateTaskMirror");
++                mirror = new TaskMirror(uid, surface, host, client, death);
++                mTaskMirrors.put(taskId, mirror);
++                new SurfaceControl.Transaction()
++                        .reparent(surface, hostSurface)
++                        .setLayer(surface, 1)
++                        .show(surface)
++                        .apply();
++            }
++            final Rect bounds = task.getBounds();
++            if (bounds.isEmpty()) {
++                return;
++            }
++            // Fit the task into the card and keep its aspect ratio.  The card
++            // rectangle is in screen coordinates and the mirror is a child of
++            // the caller's window, so the window frame is subtracted.
++            final float scale = Math.min(width / (float) bounds.width(),
++                    height / (float) bounds.height());
++            final int drawnWidth = Math.round(bounds.width() * scale);
++            final int drawnHeight = Math.round(bounds.height() * scale);
++            final Rect frame = host.getFrame();
++            final float left = x + (width - drawnWidth) / 2f - frame.left;
++            final float top = y + (height - drawnHeight) / 2f - frame.top;
++            new SurfaceControl.Transaction()
++                    .setPosition(mirror.surface, left, top)
++                    .setMatrix(mirror.surface, scale, 0, 0, scale)
++                    .setAlpha(mirror.surface, Math.max(0f, Math.min(1f, alpha)))
++                    .setCornerRadius(mirror.surface, scale > 0f ? cornerRadius / scale : 0f)
++                    .apply();
++        }
++    }
++
++    @Override
++    public void removeTaskMirror(int taskId) {
++        enforceTaskPermission("removeTaskMirror()");
++        synchronized (mGlobalLock) {
++            removeTaskMirrorLocked(taskId, Binder.getCallingUid());
++        }
++    }
++
++    @Override
++    public void removeAllTaskMirrors() {
++        enforceTaskPermission("removeAllTaskMirrors()");
++        final int uid = Binder.getCallingUid();
++        synchronized (mGlobalLock) {
++            for (int i = mTaskMirrors.size() - 1; i >= 0; i--) {
++                if (mTaskMirrors.valueAt(i).uid == uid) {
++                    removeTaskMirrorLocked(mTaskMirrors.keyAt(i), uid);
++                }
++            }
++        }
++    }
++
++    private void removeTaskMirrorLocked(int taskId, int uid) {
++        final TaskMirror mirror = mTaskMirrors.get(taskId);
++        if (mirror == null || mirror.uid != uid) {
++            return;
++        }
++        mTaskMirrors.remove(taskId);
++        mirror.client.unlinkToDeath(mirror.death, 0);
++        new SurfaceControl.Transaction().reparent(mirror.surface, null).apply();
++        mirror.surface.release();
++    }
++
++    /**
++     * Finds the activity window of the calling process, so a task can only be
++     * mirrored into a window that process owns.
++     */
++    private WindowState findCallerWindowLocked(int pid, int displayId) {
++        WindowState fallback = null;
++        for (WindowState window : mWindowManager.mWindowMap.values()) {
++            if (window.mSession == null || window.mSession.mPid != pid
++                    || window.mActivityRecord == null
++                    || window.mAttrs.type != WindowManager.LayoutParams.TYPE_BASE_APPLICATION) {
++                continue;
++            }
++            // The mirror is composed with the task, so the window that hosts it
++            // should be on the task's display; another display is the fallback.
++            if (window.getDisplayId() == displayId) {
++                return window;
++            }
++            if (fallback == null) {
++                fallback = window;
++            }
++        }
++        return fallback;
++    }
++
+     boolean removeTask(int taskId, @NonNull String reason) {
+         final Task task = mRootWindowContainer.anyTaskForId(taskId,
+                 MATCH_ATTACHED_TASK_OR_RECENT_TASKS);

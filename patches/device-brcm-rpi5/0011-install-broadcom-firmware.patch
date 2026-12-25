@@ -1,0 +1,31 @@
+From 0b8570fcd6285131837b4a1e618ea6c237a71abb Mon Sep 17 00:00:00 2001
+From: test <test@localhost>
+Date: Sat, 5 Dec 2026 15:30:11 -0600
+Subject: [PATCH] Install the Broadcom Wi-Fi and Bluetooth firmware
+
+---
+ device.mk | 8 ++++++++
+ 1 file changed, 8 insertions(+)
+
+diff --git a/device.mk b/device.mk
+index acfadee..19005b7 100644
+--- a/device.mk
++++ b/device.mk
+@@ -189,6 +189,14 @@ PRODUCT_COPY_FILES += \
+     frameworks/native/data/etc/android.hardware.wifi.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.wifi.xml \
+     frameworks/native/data/etc/android.hardware.wifi.direct.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.wifi.direct.xml
+ 
++# Broadcom firmware for the built-in brcmfmac and hci_uart drivers. The vendor tree ships
++# the files under proprietary/ but its generated makefiles do not install them.
++PRODUCT_COPY_FILES += \
++    vendor/brcm/rpi5/proprietary/vendor/firmware/brcm/brcmfmac43455-sdio.bin:$(TARGET_COPY_OUT_VENDOR)/firmware/brcm/brcmfmac43455-sdio.bin \
++    vendor/brcm/rpi5/proprietary/vendor/firmware/brcm/brcmfmac43455-sdio.txt:$(TARGET_COPY_OUT_VENDOR)/firmware/brcm/brcmfmac43455-sdio.txt \
++    vendor/brcm/rpi5/proprietary/vendor/firmware/brcm/brcmfmac43455-sdio.clm_blob:$(TARGET_COPY_OUT_VENDOR)/firmware/brcm/brcmfmac43455-sdio.clm_blob \
++    vendor/brcm/rpi5/proprietary/vendor/firmware/brcm/BCM4345C0.hcd:$(TARGET_COPY_OUT_VENDOR)/firmware/brcm/BCM4345C0.hcd
++
+ # HDMI-CEC and HDMI audio port following, One Touch Play and the boot animation opt-out.
+ # The copy rule keeps the mode of the source files, so the scripts install as 0755 in
+ # /vendor/bin and the init files are parsed from /vendor/etc/init.
+-- 
+2.56.1
+

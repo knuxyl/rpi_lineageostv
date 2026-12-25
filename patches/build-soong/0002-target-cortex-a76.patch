@@ -1,0 +1,48 @@
+diff --git a/cc/config/arm64_device.go b/cc/config/arm64_device.go
+index d877b65..05b641d 100644
+--- a/cc/config/arm64_device.go
++++ b/cc/config/arm64_device.go
+@@ -81,9 +81,11 @@ var (
+ 			"-mcpu=cortex-a55",
+ 		},
+ 		"cortex-a76": []string{
+-			// Use the cortex-a55 since it is similar to the little
+-			// core (cortex-a55) and is sensitive to ordering.
+-			"-mcpu=cortex-a55",
++			// The Raspberry Pi 5 has four Cortex-A76 cores with the optional
++			// CRC and crypto extensions.  The shared target is
++			// -mcpu=cortex-a76+crc+crypto; every project target uses that
++			// exact value.
++			"-mcpu=cortex-a76+crc+crypto",
+ 		},
+ 		"kryo": []string{
+ 			"-mcpu=kryo",
+@@ -126,6 +128,7 @@ func init() {
+ 
+ 	pctx.StaticVariable("Arm64CortexA53Cflags", strings.Join(arm64CpuVariantCflags["cortex-a53"], " "))
+ 	pctx.StaticVariable("Arm64CortexA55Cflags", strings.Join(arm64CpuVariantCflags["cortex-a55"], " "))
++	pctx.StaticVariable("Arm64CortexA76Cflags", strings.Join(arm64CpuVariantCflags["cortex-a76"], " "))
+ 	pctx.StaticVariable("Arm64KryoCflags", strings.Join(arm64CpuVariantCflags["kryo"], " "))
+ 	pctx.StaticVariable("Arm64ExynosM1Cflags", strings.Join(arm64CpuVariantCflags["exynos-m1"], " "))
+ 	pctx.StaticVariable("Arm64ExynosM2Cflags", strings.Join(arm64CpuVariantCflags["exynos-m2"], " "))
+@@ -140,7 +143,7 @@ var (
+ 		"cortex-a72": "${config.Arm64CortexA53Cflags}",
+ 		"cortex-a73": "${config.Arm64CortexA53Cflags}",
+ 		"cortex-a75": "${config.Arm64CortexA55Cflags}",
+-		"cortex-a76": "${config.Arm64CortexA55Cflags}",
++		"cortex-a76": "${config.Arm64CortexA76Cflags}",
+ 		"kryo":       "${config.Arm64KryoCflags}",
+ 		"kryo385":    "${config.Arm64CortexA53Cflags}",
+ 		"exynos-m1":  "${config.Arm64ExynosM1Cflags}",
+diff --git a/cc/config/arm64_lfi_device.go b/cc/config/arm64_lfi_device.go
+--- a/cc/config/arm64_lfi_device.go
++++ b/cc/config/arm64_lfi_device.go
+@@ -71,7 +71,7 @@ func arm64LFIToolchainFactory(arch android.Arch) Toolchain {
+ 	arch = android.Arch{
+ 		ArchType:     android.Arm64,
+ 		ArchVariant:  "armv8-a",
+-		CpuVariant:   "cortex-a53",
++		CpuVariant:   "cortex-a76",
+ 		Abi:          []string{"arm64-v8a"},
+ 		ArchFeatures: []string{"branchprot"},
+ 	}

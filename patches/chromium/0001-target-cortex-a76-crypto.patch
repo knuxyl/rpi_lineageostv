@@ -1,0 +1,53 @@
+diff --git a/build/config/compiler/BUILD.gn b/build/config/compiler/BUILD.gn
+index 1925390..4a2ce2c 100644
+--- a/build/config/compiler/BUILD.gn
++++ b/build/config/compiler/BUILD.gn
+@@ -1370,6 +1370,9 @@ config("thinlto_optimize_max") {
+     if (thin_lto_enable_optimizations) {
+       if (is_castos && optimize_for_size) {
+         lto_opt_level = 1
++      } else if (is_android && current_cpu == "arm64") {
++        # The Raspberry Pi 5 WebView links at -O3 like its compiles.
++        lto_opt_level = 3
+       } else {
+         lto_opt_level = 2
+       }
+@@ -1420,6 +1423,14 @@ config("compiler_codegen") {
+   ldflags = []
+   rustflags = []
+ 
++  if (is_android && current_cpu == "arm64" && is_clang) {
++    # The Raspberry Pi 5 BCM2712 has Cortex-A76 cores with the optional
++    # CRC and cryptographic extensions.  Rust spells them +aes,+sha2,+crc.
++    # Target-only: host tools must not get an AArch64 -mcpu flag.
++    cflags += [ "-mcpu=cortex-a76+crc+crypto" ]
++    rustflags += [ "-Ctarget-cpu=cortex-a76", "-Ctarget-feature=+aes,+sha2,+crc", "-Clto=thin" ]
++  }
++
+   if (current_cpu == "arm64" && !is_win && is_clang) {
+     # Disable outlining everywhere on arm64 except Win. For more information see
+     # crbug.com/931297 for Android and crbug.com/1410297 for iOS.
+@@ -2809,7 +2820,12 @@ config("optimize") {
+     # vectorization while otherwise optimizing for size.
+     rustflags = [ "-Copt-level=s" ]
+   } else {
+-    cflags = [ "-O2" ] + common_optimize_on_cflags
++    if (is_android && current_cpu == "arm64" && is_clang) {
++      # The Raspberry Pi 5 asks for -O3 on Android arm64.
++      cflags = [ "-O3" ] + common_optimize_on_cflags
++    } else {
++      cflags = [ "-O2" ] + common_optimize_on_cflags
++    }
+ 
+     # The `-O3` for clang turns on extra optimizations compared to the standard
+     # `-O2`. But for rust, `-Copt-level=3` is the default and is thus reliable
+@@ -2863,6 +2879,9 @@ config("optimize_max") {
+     cflags = [ "/O2" ] + common_optimize_on_cflags
+   } else if (optimize_for_fuzzing) {
+     cflags = [ "-O1" ] + common_optimize_on_cflags
++  } else if (is_android && current_cpu == "arm64" && is_clang) {
++    # The Raspberry Pi 5 asks for -O3 on Android arm64.
++    cflags = [ "-O3" ] + common_optimize_on_cflags
+   } else {
+     cflags = [ "-O2" ] + common_optimize_on_cflags
+   }

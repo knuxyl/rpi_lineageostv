@@ -1,0 +1,41 @@
+diff --git a/cc/config/global.go b/cc/config/global.go
+index 1dcd561..0c47a6d 100644
+--- a/cc/config/global.go
++++ b/cc/config/global.go
+@@ -33,6 +33,8 @@ var (
+ 		// The image targets one fixed CPU; optimize it for speed.  The few
+ 		// modules that need a smaller or debuggable build override this.
+ 		"-O3",
++		// Let libm calls drop errno stores; Chromium already builds this way.
++		"-fno-math-errno",
+ 
+ 		// Warnings enabled by default. Reference:
+ 		// https://clang.llvm.org/docs/DiagnosticsReference.html
+diff --git a/cc/lto.go b/cc/lto.go
+index 66d2978..09cef3c 100644
+--- a/cc/lto.go
++++ b/cc/lto.go
+@@ -97,6 +97,9 @@ func (lto *lto) flags(ctx ModuleContext, flags Flags) Flags {
+ 		// Do not perform costly LTO optimizations for Eng builds.
+ 		if Bool(lto.Properties.Lto_O0) || ctx.Config().Eng() {
+ 			ltoLdFlags = append(ltoLdFlags, "-Wl,--lto-O0")
++		} else {
++			// Run ThinLTO at the same -O3 level as the compile step.
++			ltoLdFlags = append(ltoLdFlags, "-Wl,--lto-O3")
+ 		}
+ 
+ 		if Bool(lto.Properties.Whole_program_vtables) {
+@@ -119,11 +122,8 @@ func (lto *lto) flags(ctx ModuleContext, flags Flags) Flags {
+ 		// Reduce the inlining threshold for a better balance of binary size and
+ 		// performance.
+ 		if !ctx.Darwin() {
+-			if ctx.isAfdoCompile(ctx) {
+-				ltoLdFlags = append(ltoLdFlags, "-Wl,-plugin-opt,-import-instr-limit=40")
+-			} else {
+-				ltoLdFlags = append(ltoLdFlags, "-Wl,-plugin-opt,-import-instr-limit=5")
+-			}
++			// Keep the AFDO inlining budget for the performance build.
++			ltoLdFlags = append(ltoLdFlags, "-Wl,-plugin-opt,-import-instr-limit=40")
+ 		}
+ 
+ 		if !ctx.Config().IsEnvFalse("THINLTO_USE_MLGO") {

@@ -1,0 +1,26 @@
+From af4a38ce31532e318fe2392aa45825b43019845d Mon Sep 17 00:00:00 2001
+From: Build <build@local>
+Date: Sat, 5 Dec 2026 12:46:57 -0600
+Subject: [PATCH] Copy boot files after the filesystem exists
+
+---
+ mkbootimg.mk | 6 +++---
+ 1 file changed, 3 insertions(+), 3 deletions(-)
+
+diff --git a/mkbootimg.mk b/mkbootimg.mk
+index 80be713..2ad2626 100644
+--- a/mkbootimg.mk
++++ b/mkbootimg.mk
+@@ -19,6 +19,6 @@ $(INSTALLED_BOOTIMAGE_TARGET): $(BOOT_FILES) $(INSTALLED_RAMDISK_TARGET) $(KERNE
+ 	echo $(BOARD_KERNEL_CMDLINE) > $(PRODUCT_OUT)/cmdline.txt
+ 	mcopy -i $@ $(PRODUCT_OUT)/cmdline.txt ::
+ 	mcopy -i $@ $(PRODUCT_OUT)/ramdisk.img ::
+-	$(foreach FILE,$(BOOT_FILES),$(shell mcopy -i $@ $(FILE) ::))
+-	$(foreach FILE,$(KERNEL_FILES),$(shell mcopy -i $@ $(FILE) ::))
+-	$(foreach FILE,$(KERNEL_OVERLAY_FILES),$(shell mcopy -i $@ $(FILE) ::overlays))
++	@set -e; for FILE in $(BOOT_FILES); do mcopy -i $@ "$$FILE" ::; done
++	@set -e; for FILE in $(KERNEL_FILES); do mcopy -i $@ "$$FILE" ::; done
++	@set -e; for FILE in $(KERNEL_OVERLAY_FILES); do mcopy -i $@ "$$FILE" ::overlays; done
+-- 
+2.56.1
+

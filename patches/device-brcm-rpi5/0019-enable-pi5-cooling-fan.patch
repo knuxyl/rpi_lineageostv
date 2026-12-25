@@ -1,0 +1,13 @@
+--- a/boot/config.txt
++++ b/boot/config.txt
+@@ -33,3 +33,10 @@
+ [cm5]
+ dtoverlay=dwc2,dr_mode=otg
+ [all]
++
++# Cooling
++# The Pi 5 bootloader probes the fan tachometer and normally enables the
++# cooling_fan node itself. Request it explicitly as well: some firmware/fan
++# combinations miss the probe, and then the kernel thermal trips never reach
++# the PWM fan. The kernel still controls speed from the thermal zones.
++dtparam=cooling_fan=on

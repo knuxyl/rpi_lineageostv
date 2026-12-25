@@ -1,0 +1,42 @@
+diff --git a/cc/lto.go b/cc/lto.go
+index d4de098..66d2978 100644
+--- a/cc/lto.go
++++ b/cc/lto.go
+@@ -68,31 +68,16 @@ func (lto *lto) props() []interface{} {
+ }
+ 
+ func (lto *lto) begin(ctx BaseModuleContext) {
+-	// First, determine the module independent default LTO mode.
+-	ltoDefault := true
+-	if ctx.Config().IsEnvTrue("DISABLE_LTO") {
+-		ltoDefault = false
+-	} else if lto.Never() {
+-		ltoDefault = false
+-	} else if ctx.Host() {
+-		// Performance and binary size are less important for host binaries.
+-		ltoDefault = false
+-	} else if ctx.Arch().ArchType.Multilib == "lib32" {
+-		// LP32 has many subtle issues and less test coverage.
+-		ltoDefault = false
+-	}
++	// The image targets one fixed 64-bit device CPU, so every device module
++	// is ThinLTO, including tests.  A module whose blueprint sets
++	// `lto: { never: true }` keeps a non-LTO variant: bionic libc does that,
++	// and one LTO unit for it breaks the linker's static dispatch.  Host
++	// tools and DISABLE_LTO builds keep their normal flags.
++	ltoDefault := !ctx.Config().IsEnvTrue("DISABLE_LTO") && !ctx.Host()
+ 
+-	// Then, determine the actual LTO mode to use. If different from `ltoDefault`, a variant needs
+-	// to be created.
+ 	ltoEnabled := ltoDefault
+ 	if lto.Never() {
+ 		ltoEnabled = false
+-	} else if lto.ThinLTO() {
+-		// Module explicitly requests for LTO.
+-		ltoEnabled = true
+-	} else if ctx.testBinary() || ctx.testLibrary() {
+-		// Do not enable LTO for tests for better debugging.
+-		ltoEnabled = false
+ 	}
+ 
+ 	lto.Properties.LtoDefault = ltoDefault

@@ -1,0 +1,16 @@
+diff --git a/lineage_rpi5_tv.mk b/lineage_rpi5_tv.mk
+--- a/lineage_rpi5_tv.mk
++++ b/lineage_rpi5_tv.mk
+@@ -39,3 +39,12 @@
+ # (Storage Access Framework).
+ PRODUCT_PACKAGES += \
+     DocumentsUI
++
++# Preopt the main TV apps with the speed filter instead of quicken, so they
++# do not start with JIT compilation on first use.
++PRODUCT_DEXPREOPT_SPEED_APPS += \
++    Catapult \
++    LineageSetupWizard \
++    TvSettingsTwoPanel \
++    TvSystemUI \
++    webview_source

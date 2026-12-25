@@ -1,0 +1,166 @@
+diff --git a/BoardConfig.mk b/BoardConfig.mk
+--- a/BoardConfig.mk
++++ b/BoardConfig.mk
+@@ -68,7 +68,6 @@ TARGET_NO_RECOVERY := true
+
+ # SELinux
+ BOARD_SEPOLICY_DIRS += device/brcm/rpi5/sepolicy
+-BOARD_KERNEL_CMDLINE += androidboot.selinux=permissive
+
+ # Treble
+ TARGET_COPY_OUT_VENDOR := vendor
+diff --git a/device.mk b/device.mk
+--- a/device.mk
++++ b/device.mk
+@@ -37,6 +37,11 @@ PRODUCT_COPY_FILES += \
+     frameworks/native/data/etc/android.hardware.bluetooth.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.bluetooth.xml \
+     frameworks/native/data/etc/android.hardware.bluetooth_le.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.bluetooth_le.xml
+
++# The Bluetooth stack reads this before the adapter starts.  It is a persist
++# property, so the loader must set it as init: vendor_init may not write
++# bluetooth_prop, and a line in vendor.prop produces a denial on every boot.
++PRODUCT_SYSTEM_PROPERTIES += persist.bluetooth.a2dp_aac.vbr_supported=true
++
+ # Camera
+ PRODUCT_PACKAGES += \
+     com.android.hardware.camera.external.rpi
+diff --git a/sepolicy/file_contexts b/sepolicy/file_contexts
+--- a/sepolicy/file_contexts
++++ b/sepolicy/file_contexts
+@@ -14,6 +14,18 @@
+ /dev/block/mmcblk0p5  u:object_r:system_block_device:s0
+ /dev/block/mmcblk0p6  u:object_r:system_block_device:s0
+ /dev/block/mmcblk0p7  u:object_r:metadata_block_device:s0
++# First-boot resize
++/dev/block/mmcblk0    u:object_r:rpi5_disk:s0
++/vendor/bin/rpi5-resize  u:object_r:rpi5_resize_exec:s0
++# The Pi 5 CMA heap is the display buffer heap.  Label it as the system heap
++# so the platform surfaceflinger dmabuf rule covers it.  The system-heap type
++# is also readable by app domains; a dedicated platform type would narrow that,
++# but this project does not patch system/sepolicy.
++/dev/dma_heap/linux,cma  u:object_r:dmabuf_system_heap_device:s0
++# The Widevine prebuilt is added to the packed vendor image after the image is
++# labeled; a boot-time restorecon must give it the vendor APEX type as well.
++/vendor/apex(/.*)?  u:object_r:vendor_apex_file:s0
++
+ /dev/block/nvme0n1p1  u:object_r:boot_block_device:s0
+ /dev/block/nvme0n1p3  u:object_r:userdata_block_device:s0
+ /dev/block/nvme0n1p5  u:object_r:system_block_device:s0
+diff --git a/sepolicy/rpi5_resize.te b/sepolicy/rpi5_resize.te
+new file mode 100644
+--- /dev/null
++++ b/sepolicy/rpi5_resize.te
+@@ -0,0 +1,60 @@
++# The first-boot resize helper (patches/device-brcm-rpi5/0026).  init starts it
++# through exec_start at early-fs, before /data is mounted, so the whole resize
++# happens in one boot and the image can run SELinux enforcing.
++
++type rpi5_resize, domain;
++type rpi5_resize_exec, exec_type, vendor_file_type, file_type;
++init_daemon_domain(rpi5_resize)
++
++# The MBR lives on the whole card.  block_device:blk_file is neverallow for a
++# non-init domain, so the disk node has its own dev_type.
++type rpi5_disk, dev_type;
++
++# Path lookup to the nodes, to resize2fs and to the SELinux state.
++allow rpi5_resize device:dir search;
++allow rpi5_resize block_device:dir search;
++allow rpi5_resize system_file:dir search;
++allow rpi5_resize sysfs:dir search;
++allow rpi5_resize selinuxfs:dir search;
++
++allow rpi5_resize rpi5_disk:blk_file { rw_file_perms ioctl };
++allow rpi5_resize userdata_block_device:blk_file { rw_file_perms ioctl };
++
++# The generic ioctl allow is not enough: the platform policy has allowxperm
++# rules for blk_file, so each command must be named.  BLKPG is the partition
++# resize ioctl; the global rule already allows BLKGETSIZE64 and BLKSSZGET on a
++# dev_type.  resize2fs also reads the read-only flag, asks whether the device
++# discards zeroes and flushes it after the resize.
++allowxperm rpi5_resize rpi5_disk:blk_file ioctl BLKPG;
++allowxperm rpi5_resize userdata_block_device:blk_file ioctl { BLKGETSIZE64 BLKSSZGET BLKFLSBUF BLKROGET BLKDISCARDZEROES };
++
++# resize2fs reads lazy_itable_init from sysfs; when it is missing the tool has
++# to zero the inode tables itself, which turns a second into minutes.
++allow rpi5_resize sysfs_fs_ext4_features:dir r_dir_perms;
++allow rpi5_resize sysfs_fs_ext4_features:file r_file_perms;
++
++# BLKPG_RESIZE_PARTITION is a privileged ioctl; the helper runs as root and
++# keeps init's capability set.
++allow rpi5_resize self:capability sys_admin;
++
++# The helper logs every step to the kernel log.
++allow rpi5_resize kmsg_device:chr_file w_file_perms;
++
++# resize2fs is labeled fsck_exec, a platform exec type.  The helper runs it in
++# its own domain, so it executes the tool directly; the violators attribute is
++# the documented Treble exemption for a vendor component that executes a system
++# file.  A rule on all of system_file_type would also grant every other platform
++# exec type, whose own neverallow rules forbid that.
++typeattribute rpi5_resize vendor_executes_system_violators;
++allow rpi5_resize fsck_exec:file { execute execute_no_trans r_file_perms };
++allow rpi5_resize system_file:file r_file_perms;
++
++# resize2fs loads the platform libs, reads the linker config and checks
++# /proc/mounts before it touches the filesystem.
++allow rpi5_resize system_lib_file:file { r_file_perms execute };
++allow rpi5_resize linkerconfig_file:file r_file_perms;
++allow rpi5_resize linkerconfig_file:dir r_dir_perms;
++allow rpi5_resize proc_mounts:file r_file_perms;
++
++# The helper reports the SELinux mode in its first line.
++allow rpi5_resize selinuxfs:file r_file_perms;
+diff --git a/sepolicy/genfs_contexts b/sepolicy/genfs_contexts
+--- a/sepolicy/genfs_contexts
++++ b/sepolicy/genfs_contexts
+@@ -3,6 +3,16 @@
+ genfscon sysfs /devices/platform/axi/axi:gpu/drm/card1/card1-HDMI-A-2/status  u:object_r:sysfs_hdmi:s0
+ 
+ # Graphics
++# The kernel names the VC4 controller gpu, the V3D 1002000000.gpu and the
++# HVS 107c580000.hvs.  The old names matched no node, so Mesa and libdrm
++# read their uevent and compatible files as generic sysfs under enforcing.
++genfscon sysfs /devices/platform/gpu                                   u:object_r:sysfs_gpu:s0
++genfscon sysfs /devices/platform/axi/1002000000.gpu                    u:object_r:sysfs_gpu:s0
++genfscon sysfs /devices/platform/107c580000.hvs                        u:object_r:sysfs_gpu:s0
++genfscon sysfs /devices/platform/gpu/drm/card0/card0-HDMI-A-1/status   u:object_r:sysfs_hdmi:s0
++genfscon sysfs /devices/platform/gpu/drm/card0/card0-HDMI-A-2/status   u:object_r:sysfs_hdmi:s0
++genfscon sysfs /devices/platform/gpu/drm/card1/card1-HDMI-A-1/status   u:object_r:sysfs_hdmi:s0
++genfscon sysfs /devices/platform/gpu/drm/card1/card1-HDMI-A-2/status   u:object_r:sysfs_hdmi:s0
+ genfscon sysfs /devices/platform/axi/1002000000.v3d  u:object_r:sysfs_gpu:s0
+ genfscon sysfs /devices/platform/axi/axi:gpu         u:object_r:sysfs_gpu:s0
+ 
+
+diff --git a/sepolicy/hal_graphics_allocator_default.te b/sepolicy/hal_graphics_allocator_default.te
+--- a/sepolicy/hal_graphics_allocator_default.te
++++ b/sepolicy/hal_graphics_allocator_default.te
+@@ -1 +1,2 @@
+ gpu_access(hal_graphics_allocator_default)
++allow hal_graphics_allocator_default dmabuf_system_heap_device:chr_file r_file_perms;
+diff --git a/sepolicy/hal_graphics_composer_default.te b/sepolicy/hal_graphics_composer_default.te
+--- a/sepolicy/hal_graphics_composer_default.te
++++ b/sepolicy/hal_graphics_composer_default.te
+@@ -1,7 +1,10 @@
+ hal_client_domain(hal_graphics_composer_default, hal_graphics_allocator);
+ vndbinder_use(hal_graphics_composer_default)
+ 
+ allow hal_graphics_composer_default self:netlink_kobject_uevent_socket { bind create read };
++allow hal_graphics_composer_default self:netlink_kobject_uevent_socket setopt;
++allow servicemanager hal_graphics_composer_default:binder call;
+ 
+ gpu_access(hal_graphics_composer_default)
++allow hal_graphics_composer_default dmabuf_system_heap_device:chr_file r_file_perms;
+ get_prop(hal_graphics_composer_default, vendor_hwc_config_prop)
+
+diff --git a/vendor.prop b/vendor.prop
+--- a/vendor.prop
++++ b/vendor.prop
+@@ -28,7 +28,6 @@ bluetooth.profile.pan.panu.enabled?=true
+ bluetooth.profile.pbap.server.enabled?=true
+ bluetooth.profile.sap.server.enabled?=true
+ bluetooth.profile.vcp.controller.enabled?=true
+-persist.bluetooth.a2dp_aac.vbr_supported=true
+
+ # CEC
+ persist.vendor.hdmi.cec_device=cec0

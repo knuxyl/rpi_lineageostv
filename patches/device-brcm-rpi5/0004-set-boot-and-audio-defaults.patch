@@ -1,0 +1,42 @@
+diff --git a/BoardConfig.mk b/BoardConfig.mk
+index 5d216d0..acefd74 100644
+--- a/BoardConfig.mk
++++ b/BoardConfig.mk
+@@ -25,7 +25,9 @@ TARGET_SCREEN_DENSITY := 240
+ # Kernel
+ BOARD_CUSTOM_BOOTIMG := true
+ BOARD_CUSTOM_BOOTIMG_MK := $(DEVICE_PATH)/mkbootimg.mk
+-BOARD_KERNEL_CMDLINE := console=ttyAMA10,115200 androidboot.hardware=rpi5 androidboot.verifiedbootstate=orange
++# loglevel=3 keeps the 115200-baud debug UART from blocking boot on about 900 printed lines;
++# dmesg keeps everything. The device tree writes this single line to /boot/cmdline.txt.
++BOARD_KERNEL_CMDLINE := console=ttyAMA10,115200 androidboot.hardware=rpi5 androidboot.verifiedbootstate=orange loglevel=3
+ TARGET_BOOTS_16K := true
+ 
+ # Manifest
+diff --git a/vendor.prop b/vendor.prop
+index 3cd1928..c5da817 100644
+--- a/vendor.prop
++++ b/vendor.prop
+@@ -1,7 +1,10 @@
+ # Audio
+ persist.vendor.audio.device=hdmi0
+ persist.vendor.audio.tinyalsa.simulate_input=true
+-ro.config.media_vol_default=20
++# HDMI output is declared as a speaker, whose low volume steps are attenuated heavily
++# (-40 dB at step 20 of 25). Start at full scale so HDMI is not effectively turned down;
++# the TV's own volume control sets the listening level.
++ro.config.media_vol_default=25
+ ro.config.media_vol_steps=25
+ 
+ # Bluetooth
+@@ -34,6 +37,10 @@ persist.bluetooth.a2dp_aac.vbr_supported=true
+ 
+ # CEC
+ persist.vendor.hdmi.cec_device=cec0
++# Let the TV's <Standby> put Android to sleep. cecport holds the kernel wake lock so the Pi
++# stays reachable on the network; setting the property here makes it effective from the first
++# boot instead of only after the script's first reboot.
++persist.sys.hdmi.keep_awake=false
+ ro.hdmi.cec_device_types=playback_device
+ ro.hdmi.device_type=4
+ 

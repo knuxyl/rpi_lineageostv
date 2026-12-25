@@ -1,0 +1,40 @@
+diff --git a/services/core/java/com/android/server/net/NetworkPolicyManagerService.java b/services/core/java/com/android/server/net/NetworkPolicyManagerService.java
+--- a/services/core/java/com/android/server/net/NetworkPolicyManagerService.java
++++ b/services/core/java/com/android/server/net/NetworkPolicyManagerService.java
+@@ -853,9 +853,36 @@
+             mContext.getContentResolver().registerContentObserver(
+                     Settings.Global.getUriFor(Settings.Global.RESTRICTED_NETWORKING_MODE), false,
+                     this);
++            // Setup owns this mode while it runs. A finished setup must not leave every
++            // application without the network because the wizard kept the value.
++            mContext.getContentResolver().registerContentObserver(
++                    Settings.Secure.getUriFor(Settings.Secure.USER_SETUP_COMPLETE), false,
++                    new ContentObserver(null) {
++                        @Override
++                        public void onChange(boolean selfChange) {
++                            clearAfterSetup();
++                        }
++                    });
++        }
++
++        private boolean isSetupComplete() {
++            return Settings.Secure.getInt(mContext.getContentResolver(),
++                    Settings.Secure.USER_SETUP_COMPLETE, 0) != 0;
++        }
++
++        private void clearAfterSetup() {
++            if (!isSetupComplete()) {
++                return;
++            }
++            if (Settings.Global.getInt(mContext.getContentResolver(),
++                    Settings.Global.RESTRICTED_NETWORKING_MODE, 0) != 0) {
++                Settings.Global.putInt(mContext.getContentResolver(),
++                        Settings.Global.RESTRICTED_NETWORKING_MODE, 0);
++            }
+         }
+ 
+         public boolean isRestrictedModeEnabled() {
++            clearAfterSetup();
+             return Settings.Global.getInt(mContext.getContentResolver(),
+                     Settings.Global.RESTRICTED_NETWORKING_MODE, 0) != 0;
+         }

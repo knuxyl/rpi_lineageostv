@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     Copyright (C) 2026
+
+     SPDX-License-Identifier: Apache-2.0
+-->
+<resources>
+    <dimen name="recents_card_width">352dp</dimen>
+    <dimen name="recents_screenshot_height">198dp</dimen>
+    <dimen name="recents_card_spacing">52dp</dimen>
+    <dimen name="recents_card_corner_radius">6dp</dimen>
+    <dimen name="recents_title_height">36dp</dimen>
+    <dimen name="recents_title_text_size">16sp</dimen>
+    <dimen name="recents_dismiss_text_size">13sp</dimen>
+    <dimen name="recents_badge_size">24dp</dimen>
+    <dimen name="recents_dismiss_icon_size">22dp</dimen>
+    <dimen name="recents_dismiss_height">56dp</dimen>
+    <dimen name="recents_close_all_gap">16dp</dimen>
+</resources>

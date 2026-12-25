@@ -1,0 +1,15 @@
+diff --git a/boot/config.txt b/boot/config.txt
+index ef286ab..f9444a8 100644
+--- a/boot/config.txt
++++ b/boot/config.txt
+@@ -14,7 +14,9 @@ disable_overscan=1
+ display_auto_detect=1
+ 
+ # Graphics acceleration
+-dtoverlay=vc4-kms-v3d
++# BCM2712 needs the Pi 5 overlay: the generic vc4-kms-v3d targets Pi 4 and
++# fdtoverlay rejects it on bcm2712-rpi-5-b.dtb (FDT_ERR_NOTFOUND).
++dtoverlay=vc4-kms-v3d-pi5
+ dtoverlay=cma,cma-320
+ 
+ # I2C

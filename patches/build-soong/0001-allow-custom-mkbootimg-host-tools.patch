@@ -1,0 +1,14 @@
+diff --git a/ui/build/paths/config.go b/ui/build/paths/config.go
+index 4af7d70..d651733 100644
+--- a/ui/build/paths/config.go
++++ b/ui/build/paths/config.go
+@@ -100,6 +100,9 @@ var Configuration = map[string]PathConfig{
+ 	"java":        Allowed,
+ 	"javap":       Allowed,
+ 	"lsof":        Allowed,
++	"mcopy":       Allowed,
++	"mkfs.fat":    Allowed,
++	"mmd":         Allowed,
+ 	"openssl":     Allowed,
+ 	"perl":        Log,
+ 	"pstree":      Allowed,

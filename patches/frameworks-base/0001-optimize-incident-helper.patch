@@ -1,0 +1,13 @@
+diff --git a/cmds/incident_helper/Android.bp b/cmds/incident_helper/Android.bp
+index 5b819ebc3..0556145e4 100644
+--- a/cmds/incident_helper/Android.bp
++++ b/cmds/incident_helper/Android.bp
+@@ -39,7 +39,7 @@ cc_defaults {
+         "-Wall",
+         "-Werror",
+         "-g",
+-        "-O0"
++        "-O3"
+     ],
+ 
+     local_include_dirs: [

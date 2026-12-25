@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<manifest>
+  <!-- LineageOS 24.0 (Android 17) with the Raspberry Pi 5 projects.
+       The LineageOS build/make and build/soong are deliberately kept: the Raspberry
+       Vanilla manifest replaces them for AOSP, which a LineageOS product cannot use. -->
+
+  <remote name="raspberry-vanilla" fetch="https://github.com/raspberry-vanilla" />
+
+  <!-- Device tree, firmware and vendor blobs.  The kernel is built separately from
+       source by cmake/kernel.cmake and is not fetched as a prebuilt here. -->
+  <project path="device/brcm/rpi5"
+           name="android_device_brcm_rpi5"
+           remote="raspberry-vanilla" revision="android-17.0" />
+  <project path="vendor/brcm"
+           name="proprietary_vendor_brcm"
+           remote="raspberry-vanilla" revision="android-17.0" />
+
+  <!-- Audio. -->
+  <project path="external/alsa-lib"
+           name="android_external_alsa-lib"
+           remote="raspberry-vanilla" revision="android-17.0" />
+  <project path="external/alsa-utils"
+           name="android_external_alsa-utils"
+           remote="raspberry-vanilla" revision="android-17.0" />
+
+  <!-- Camera: the Pi 5 needs the libpisp-enabled libcamera. -->
+  <remove-project name="platform/external/libcamera" />
+  <project path="external/libcamera"
+           name="android_external_libcamera"
+           remote="raspberry-vanilla" revision="android-17.0" />
+  <project path="external/libpisp"
+           name="android_external_libpisp"
+           remote="raspberry-vanilla" revision="android-17.0" />
+  <project path="external/libyuv_chromium"
+           name="android_external_libyuv_chromium"
+           remote="raspberry-vanilla" revision="android-17.0" />
+
+  <!-- FFmpeg / Codec2. -->
+  <project path="external/ffmpeg"
+           name="android_external_ffmpeg"
+           remote="raspberry-vanilla" revision="android-17.0" />
+  <project path="external/ffmpeg_codec2"
+           name="android_external_ffmpeg_codec2"
+           remote="raspberry-vanilla" revision="android-17.0" />
+  <remove-project name="platform/external/libudev-zero" />
+  <project path="external/libudev-zero"
+           name="android_external_libudev-zero"
+           remote="raspberry-vanilla" revision="android-17.0" />
+
+  <!-- Graphics: V3D through Mesa, minigbm, drm_hwcomposer. -->
+  <remove-project name="platform/external/drm_hwcomposer" />
+  <project path="external/drm_hwcomposer"
+           name="android_external_drm_hwcomposer"
+           remote="raspberry-vanilla" revision="android-17.0" />
+  <project path="external/mesa3d-rpi"
+           name="android_external_mesa3d-rpi"
+           remote="raspberry-vanilla" revision="android-17.0" />
+  <remove-project name="platform/external/minigbm" />
+  <project path="external/minigbm"
+           name="android_external_minigbm"
+           remote="raspberry-vanilla" revision="android-17.0" />
+
+  <!-- Build-time generator used by Mesa. -->
+  <remove-project name="platform/external/rust/ninja-to-soong" />
+  <project path="external/rust/ninja-to-soong"
+           name="android_external_rust_ninja-to-soong"
+           remote="raspberry-vanilla" revision="android-17.0" />
+
+  <!-- Hardware video decoding. -->
+  <remove-project name="LineageOS/android_external_v4l2_codec2" />
+  <project path="external/v4l2_codec2"
+           name="android_external_v4l2_codec2"
+           remote="raspberry-vanilla" revision="android-17.0" />
+</manifest>

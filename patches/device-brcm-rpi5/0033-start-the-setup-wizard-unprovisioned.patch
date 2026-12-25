@@ -1,0 +1,29 @@
+diff --git a/overlay/SettingsProviderTvRpiOverlay/res/values/defaults.xml b/overlay/SettingsProviderTvRpiOverlay/res/values/defaults.xml
+--- a/overlay/SettingsProviderTvRpiOverlay/res/values/defaults.xml
++++ b/overlay/SettingsProviderTvRpiOverlay/res/values/defaults.xml
+@@ -27,8 +27,11 @@
+     <!-- Disable location by default -->
+     <integer name="def_location_mode">0</integer>
+ 
+-    <!-- No setup wizard -->
+-    <bool name="def_device_provisioned">true</bool>
+-    <bool name="def_user_setup_complete">true</bool>
++    <!-- The product ships a setup wizard, so a fresh data partition starts
++         unprovisioned.  With these true the device is born provisioned: the
++         wizard skips its first steps and only its network recovery screen is
++         left, and the stock image shows no setup at all. -->
++    <bool name="def_device_provisioned">false</bool>
++    <bool name="def_user_setup_complete">false</bool>
+ 
+ </resources>
+diff --git a/aosp_rpi5_tv.mk b/aosp_rpi5_tv.mk
+--- a/aosp_rpi5_tv.mk
++++ b/aosp_rpi5_tv.mk
+@@ -19,7 +19,6 @@
+ PRODUCT_PACKAGES += \
+     DocumentsUI \
+     LeanbackIME \
+-    TvProvision \
+     TvSampleLeanbackLauncher \
+     TvSettingsTwoPanel
+ 

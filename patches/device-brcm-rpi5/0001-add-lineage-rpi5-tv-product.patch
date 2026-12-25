@@ -1,0 +1,62 @@
+diff --git a/AndroidProducts.mk b/AndroidProducts.mk
+index 436a0d5..d927d21 100644
+--- a/AndroidProducts.mk
++++ b/AndroidProducts.mk
+@@ -7,9 +7,13 @@
+ PRODUCT_MAKEFILES := \
+     $(LOCAL_DIR)/aosp_rpi5.mk \
+     $(LOCAL_DIR)/aosp_rpi5_car.mk \
+-    $(LOCAL_DIR)/aosp_rpi5_tv.mk
++    $(LOCAL_DIR)/aosp_rpi5_tv.mk \
++    $(LOCAL_DIR)/lineage_rpi5_tv.mk
+ 
+ COMMON_LUNCH_CHOICES := \
+     aosp_rpi5-trunk_staging-userdebug \
+     aosp_rpi5_car-trunk_staging-userdebug \
+-    aosp_rpi5_tv-trunk_staging-userdebug
++    aosp_rpi5_tv-trunk_staging-userdebug \
++    lineage_rpi5_tv-cp2a-userdebug \
++    lineage_rpi5_tv-cp2a-user \
++    lineage_rpi5_tv-user
+diff --git a/lineage_rpi5_tv.mk b/lineage_rpi5_tv.mk
+new file mode 100644
+index 0000000..e2c2690
+--- /dev/null
++++ b/lineage_rpi5_tv.mk
+@@ -0,0 +1,36 @@
++#
++# LineageOS TV for the Raspberry Pi 5.
++#
++# The hardware configuration is the Raspberry Vanilla AOSP TV product; LineageOS adds its
++# own framework, apps and updater on top of it. Keeping the AOSP product as the base is
++# what makes the Pi 5 HALs, kernel, overlays and vendor blobs line up.
++#
++# SPDX-License-Identifier: Apache-2.0
++#
++
++DEVICE_PATH := device/brcm/rpi5
++
++$(call inherit-product, $(DEVICE_PATH)/aosp_rpi5_tv.mk)
++$(call inherit-product, vendor/lineage/config/common_full_tv.mk)
++
++# Device identifier. This must come after all inclusions, because the base product sets
++# its own PRODUCT_NAME.
++PRODUCT_NAME := lineage_rpi5_tv
++PRODUCT_DEVICE := rpi5
++PRODUCT_BRAND := Raspberry
++PRODUCT_MODEL := Pi 5
++PRODUCT_MANUFACTURER := Raspberry
++
++# WebView is a source build from the Chromium checkout. The inherited prebuilt
++# package is dropped by patches/build-make, and the generated APK is installed
++# through a BUILD_PREBUILT module so AOSP treats it as an app rather than a raw copy.
++ifeq ($(strip $(LINEAGEOSTV_WEBVIEW_APK)),)
++$(error LINEAGEOSTV_WEBVIEW_APK must point at the source-built WebView APK)
++endif
++PRODUCT_PACKAGES += webview_source
++
++# Network adb is a LAN security exposure, so it is a build option (LINEAGEOSTV_ADB_TCP),
++# off by default, rather than a property in the shipped image.
++ifeq ($(LINEAGEOSTV_ADB_TCP),ON)
++PRODUCT_VENDOR_PROPERTIES += persist.adb.tcp.port=5555
++endif

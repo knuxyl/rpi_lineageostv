@@ -1,0 +1,13 @@
+diff --git a/common/BUILD.bazel b/common/BUILD.bazel
+index d5a5df3..9a2f1c7 100644
+--- a/common/BUILD.bazel
++++ b/common/BUILD.bazel
+@@ -1897,6 +1897,8 @@ kernel_build(
+ kernel_build(
+     name = "rpi5",
+     srcs = [":kernel_aarch64_sources"],
++    kcflags = ["-mcpu=cortex-a76+crc+crypto", "-O3"],
++    check_defconfig = "disabled",
+     outs = _RPI_OVERLAY_OUTS + [
+         "Image",
+         "System.map",

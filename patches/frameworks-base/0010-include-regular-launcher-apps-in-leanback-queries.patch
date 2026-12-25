@@ -1,0 +1,95 @@
+diff --git a/core/java/android/app/ApplicationPackageManager.java b/core/java/android/app/ApplicationPackageManager.java
+--- a/core/java/android/app/ApplicationPackageManager.java
++++ b/core/java/android/app/ApplicationPackageManager.java
+@@ -163,6 +163,7 @@
+ import java.util.ArrayList;
+ import java.util.Arrays;
+ import java.util.Collections;
++import java.util.HashSet;
+ import java.util.Iterator;
+ import java.util.List;
+ import java.util.Objects;
+@@ -1568,15 +1569,13 @@
+     @SuppressWarnings("unchecked")
+     public List<ResolveInfo> queryIntentActivitiesAsUser(Intent intent, ResolveInfoFlags flags,
+             int userId) {
++        final List<ResolveInfo> resolveInfos;
+         if (android.content.pm.Flags.cacheQueryIntentActivitiesInClientSide()) {
+-            List<ResolveInfo> resolveInfos = sQueryIntentActivitiesCache.query(
++            final List<ResolveInfo> cached = sQueryIntentActivitiesCache.query(
+                     new IntentActivitiesQuery(intent,
+                             intent.resolveTypeIfNeeded(mContext.getContentResolver()),
+                             updateFlagsForComponent(flags.getValue(), userId, intent), userId));
+-            if (resolveInfos == null) {
+-                return Collections.emptyList();
+-            }
+-            return resolveInfos;
++            resolveInfos = cached == null ? Collections.emptyList() : cached;
+         } else {
+             try {
+                 ParceledListSlice<ResolveInfo> parceledList = mPM.queryIntentActivities(
+@@ -1584,14 +1583,60 @@
+                         intent.resolveTypeIfNeeded(mContext.getContentResolver()),
+                         updateFlagsForComponent(flags.getValue(), userId, intent),
+                         userId);
+-                if (parceledList == null) {
+-                    return Collections.emptyList();
+-                }
+-                return parceledList.getList();
++                resolveInfos = parceledList == null
++                        ? Collections.emptyList() : parceledList.getList();
+             } catch (RemoteException e) {
+                 throw e.rethrowFromSystemServer();
+             }
+         }
++        return addRegularLauncherActivities(intent, resolveInfos, flags, userId);
++    }
++
++    /**
++     * On a TV, the Google TV and Android TV launchers list only activities with
++     * CATEGORY_LEANBACK_LAUNCHER.  Phone applications have only CATEGORY_LAUNCHER and
++     * would otherwise be hidden from the Apps screen even though Settings can launch
++     * them.  Include those launcher activities in a leanback launcher query, one per
++     * package, keeping the leanback activity when the package has both.
++     */
++    private List<ResolveInfo> addRegularLauncherActivities(Intent intent,
++            List<ResolveInfo> resolveInfos, ResolveInfoFlags flags, int userId) {
++        if (intent == null
++                || !Intent.ACTION_MAIN.equals(intent.getAction())
++                || !intent.hasCategory(Intent.CATEGORY_LEANBACK_LAUNCHER)
++                || intent.hasCategory(Intent.CATEGORY_LAUNCHER)
++                || intent.getComponent() != null
++                || intent.getSelector() != null
++                || intent.getData() != null
++                || intent.getType() != null
++                || !mContext.getPackageManager().hasSystemFeature(
++                        PackageManager.FEATURE_LEANBACK)) {
++            return resolveInfos;
++        }
++        final Intent launcherIntent = new Intent(Intent.ACTION_MAIN);
++        launcherIntent.addCategory(Intent.CATEGORY_LAUNCHER);
++        if (intent.getPackage() != null) {
++            launcherIntent.setPackage(intent.getPackage());
++        }
++        final List<ResolveInfo> regular =
++                queryIntentActivitiesAsUser(launcherIntent, flags, userId);
++        if (regular.isEmpty()) {
++            return resolveInfos;
++        }
++        final Set<String> packages = new HashSet<>();
++        for (ResolveInfo info : resolveInfos) {
++            if (info.activityInfo != null) {
++                packages.add(info.activityInfo.packageName);
++            }
++        }
++        final List<ResolveInfo> merged = new ArrayList<>(resolveInfos);
++        for (ResolveInfo info : regular) {
++            if (info.activityInfo != null
++                    && packages.add(info.activityInfo.packageName)) {
++                merged.add(info);
++            }
++        }
++        return merged;
+     }
+ 
+     @Override

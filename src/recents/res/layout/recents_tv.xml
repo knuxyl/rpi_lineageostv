@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     Copyright (C) 2026
+
+     SPDX-License-Identifier: Apache-2.0
+-->
+<com.android.tv.recents.RecentsTvView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/recents_view"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:clipChildren="false"
+    android:clipToPadding="false">
+
+    <com.android.tv.recents.TaskStackHorizontalGridView
+        android:id="@+id/task_list"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:clipChildren="false"
+        android:clipToPadding="false"
+        android:descendantFocusability="afterDescendants"
+        android:fillViewport="true"
+        android:focusable="false"
+        android:overScrollMode="never"
+        android:scrollbars="none" />
+
+    <com.android.tv.recents.CloseAllView
+        android:id="@+id/close_all"
+        android:layout_width="wrap_content"
+        android:layout_height="@dimen/recents_dismiss_height"
+        android:layout_gravity="center_horizontal|top"
+        android:clickable="true"
+        android:contentDescription="@string/close_all"
+        android:focusable="true"
+        android:focusableInTouchMode="true"
+        android:gravity="center"
+        android:orientation="horizontal"
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp">
+
+        <ImageView
+            android:id="@+id/close_all_icon"
+            android:layout_width="@dimen/recents_dismiss_icon_size"
+            android:layout_height="@dimen/recents_dismiss_icon_size"
+            android:contentDescription="@null"
+            android:src="@drawable/ic_dismiss" />
+
+        <TextView
+            android:id="@+id/close_all_text"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="6dp"
+            android:duplicateParentState="true"
+            android:fontFamily="sans-serif"
+            android:text="@string/close_all"
+            android:textColor="@color/recents_control_text"
+            android:textSize="@dimen/recents_dismiss_text_size" />
+    </com.android.tv.recents.CloseAllView>
+
+    <TextView
+        android:id="@+id/empty"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:fontFamily="sans-serif"
+        android:gravity="center"
+        android:text="@string/empty"
+        android:textColor="#FFFFFFFF"
+        android:textSize="24sp"
+        android:visibility="gone" />
+
+</com.android.tv.recents.RecentsTvView>

@@ -1,0 +1,28 @@
+diff --git a/bpf/bpf.go b/bpf/bpf.go
+index fd4e07a..a3b68de 100644
+--- a/bpf/bpf.go
++++ b/bpf/bpf.go
+@@ -168,7 +168,8 @@ func (bpf *bpf) GenerateAndroidBuildActions(ctx android.ModuleContext) {
+ 		// Make paths in deps files relative
+ 		"-no-canonical-prefixes",
+ 
+-		"-O2",
++		"-O3",
++		"-fno-math-errno",
+ 		"-Wall",
+ 		"-Werror",
+ 		"-Wextra",
+diff --git a/bpf/libbpf/libbpf_prog.go b/bpf/libbpf/libbpf_prog.go
+index bb0a75a..37c1c36 100644
+--- a/bpf/libbpf/libbpf_prog.go
++++ b/bpf/libbpf/libbpf_prog.go
+@@ -166,7 +166,8 @@ func (libbpf *libbpfProg) GenerateAndroidBuildActions(ctx android.ModuleContext)
+ 		// Make paths in deps files relative
+ 		"-no-canonical-prefixes",
+ 
+-		"-O2",
++		"-O3",
++		"-fno-math-errno",
+ 		"-Wall",
+ 		"-Werror",
+ 		"-Wextra",

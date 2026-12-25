@@ -1,0 +1,94 @@
+diff --git a/core/java/android/view/SurfaceControl.java b/core/java/android/view/SurfaceControl.java
+index c94e699..8b8f9b2 100644
+--- a/core/java/android/view/SurfaceControl.java
++++ b/core/java/android/view/SurfaceControl.java
+@@ -129,6 +129,7 @@ public final class SurfaceControl implements Parcelable {
+     private static native void nativeUpdateDefaultBufferSize(long nativeObject, int width, int height);
+ 
+     private static native long nativeMirrorSurface(long mirrorOfObject, long stopAtObject);
++    private static native long nativeMirrorSurfaceWithoutBufferChildren(long mirrorOfObject);
+     private static native long nativeMirrorSurfaceWithCrop(long mirrorOfObject, long stopAtObject,
+             long cropByObject);
+     private static native long nativeCreateTransaction();
+@@ -3091,6 +3092,24 @@ public final class SurfaceControl implements Parcelable {
+         return sc;
+     }
+ 
++    /**
++     * Creates a mirrored hierarchy for the mirrorOf {@link SurfaceControl} that omits
++     * child layers below buffer layers. A window buffer keeps its transparent holes,
++     * which show the content below the mirror instead of mirrored child surfaces.
++     *
++     * @param mirrorOf The root of the hierarchy that should be mirrored.
++     * @return A SurfaceControl that's the parent of the root of the mirrored hierarchy.
++     *
++     * @hide
++     */
++    public static SurfaceControl mirrorSurfaceWithoutBufferChildren(
++            @NonNull SurfaceControl mirrorOf) {
++        long nativeObj = nativeMirrorSurfaceWithoutBufferChildren(mirrorOf.mNativeObject);
++        SurfaceControl sc = new SurfaceControl();
++        sc.assignNativeObject(nativeObj, "mirrorSurfaceWithoutBufferChildren");
++        return sc;
++    }
++
+     /**
+      * Creates a cropped mirrored hierarchy for the mirrorOf {@link SurfaceControl}.
+      *
+diff --git a/core/jni/android_view_SurfaceControl.cpp b/core/jni/android_view_SurfaceControl.cpp
+index cf3c012..c7e2f7b 100644
+--- a/core/jni/android_view_SurfaceControl.cpp
++++ b/core/jni/android_view_SurfaceControl.cpp
+@@ -2284,6 +2284,20 @@ static jlong nativeMirrorSurface(JNIEnv* env, jclass clazz, jlong mirrorOfObj, j
+     return reinterpret_cast<jlong>(surface.get());
+ }
+ 
++static jlong nativeMirrorSurfaceWithoutBufferChildren(JNIEnv* env, jclass clazz,
++                                                      jlong mirrorOfObj) {
++    sp<SurfaceComposerClient> client = SurfaceComposerClient::getDefault();
++    SurfaceControl* mirrorOf = reinterpret_cast<SurfaceControl*>(mirrorOfObj);
++    sp<SurfaceControl> surface =
++            client->mirrorSurface(mirrorOf, nullptr, nullptr,
++                                  ISurfaceComposerClient::eMirrorHideBufferChildren);
++    if (surface == nullptr) {
++        return 0;
++    }
++    surface->incStrong((void *)nativeCreate);
++    return reinterpret_cast<jlong>(surface.get());
++}
++
+ static jlong nativeMirrorSurfaceWithCrop(JNIEnv* env, jclass clazz, jlong mirrorOfObj,
+                                            jlong stopAtObj, jlong cropByObj) {
+     sp<SurfaceComposerClient> client = SurfaceComposerClient::getDefault();
+@@ -3007,6 +3021,8 @@ static const JNINativeMethod sSurfaceControlMethods[] = {
+             (void*)nativeClearTransaction },
+     {"nativeMirrorSurface", "(JJ)J",
+             (void*)nativeMirrorSurface },
++    {"nativeMirrorSurfaceWithoutBufferChildren", "(J)J",
++            (void*)nativeMirrorSurfaceWithoutBufferChildren },
+     {"nativeMirrorSurfaceWithCrop", "(JJJ)J",
+             (void*)nativeMirrorSurfaceWithCrop },
+     {"nativeSetGlobalShadowSettings", "([F[FFFF)V",
+diff --git a/services/core/java/com/android/server/wm/ActivityTaskManagerService.java b/services/core/java/com/android/server/wm/ActivityTaskManagerService.java
+index 359d15f..0f0d14e 100644
+--- a/services/core/java/com/android/server/wm/ActivityTaskManagerService.java
++++ b/services/core/java/com/android/server/wm/ActivityTaskManagerService.java
+@@ -2402,12 +2402,17 @@ public class ActivityTaskManagerService extends IActivityTaskManager.Stub {
+                 }
+                 final SurfaceControl surface;
+                 try {
+-                    surface = SurfaceControl.mirrorSurface(source);
++                    surface = SurfaceControl.mirrorSurfaceWithoutBufferChildren(source);
+                 } catch (Throwable t) {
+                     Slog.w(TAG, "updateTaskMirror: cannot mirror task " + taskId, t);
+                     client.unlinkToDeath(death, 0);
+                     return;
+                 }
++                if (surface == null || !surface.isValid()) {
++                    Slog.w(TAG, "updateTaskMirror: invalid mirror for task " + taskId);
++                    client.unlinkToDeath(death, 0);
++                    return;
++                }
+                 surface.setUnreleasedWarningCallSite(
+                         "ActivityTaskManagerService.updateTaskMirror");
+                 mirror = new TaskMirror(uid, surface, host, client, death);

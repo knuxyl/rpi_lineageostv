@@ -1,0 +1,23 @@
+Raise the cursor window for the Play Store install queue
+
+Finsky keeps its install queue in install_requests and reads the request
+protobuf through a CursorWindow.  A queued Google Play services update makes a
+row larger than the 2048 KB default, so every queue read throws
+SQLiteBlobTooBigException and every tile, including a new install, stays
+Pending.  Raise the window to 8 MB, which is enough for these rows.
+
+diff --git a/core/res/res/values/config.xml b/core/res/res/values/config.xml
+--- a/core/res/res/values/config.xml
++++ b/core/res/res/values/config.xml
+@@ -2697,7 +2697,10 @@
+ 
+     <!-- When a database query is executed, the results returned are paginated
+          in pages of size (in KB) indicated by this value -->
+-    <integer name="config_cursorWindowSize">2048</integer>
++    <!-- Finsky stores Play Store install requests in rows larger than 2 MB and
++         reads them through a CursorWindow; a smaller window fails every queue
++         read with SQLiteBlobTooBigException and every install stays Pending. -->
++    <integer name="config_cursorWindowSize">8192</integer>
+ 
+     <!-- Sets whether menu shortcuts should be displayed on panel menus when
+          a keyboard is present. -->

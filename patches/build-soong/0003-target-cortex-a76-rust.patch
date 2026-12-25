@@ -1,0 +1,14 @@
+diff --git a/rust/config/arm64_device.go b/rust/config/arm64_device.go
+index 0a01892..b0b06a7 100644
+--- a/rust/config/arm64_device.go
++++ b/rust/config/arm64_device.go
+@@ -25,6 +25,9 @@ import (
+ var (
+ 	Arm64RustFlags = []string{
+ 		"-C force-frame-pointers=y",
++		"-C target-cpu=cortex-a76",
++		"-C target-feature=+aes,+sha2,+crc",
++		"-C lto=thin",
+ 	}
+ 	Arm64ArchFeatureRustFlags = map[string][]string{
+ 		// branch-protection=bti,pac-ret is equivalent to Clang's mbranch-protection=standard

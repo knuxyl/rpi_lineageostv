@@ -1,0 +1,9 @@
+# external/mesa3d-rpi patches
+
+Apply from `deps/lineageos/external/mesa3d-rpi` with `git apply` in order.
+
+## 0003-add-cutils-headers-to-vulkan.patch
+
+Adds the `libcutils_headers` dependency to the seven Vulkan modules for
+`cutils/native_handle.h`. The vendor variants need the header dependency so
+the Vulkan HAL libraries build against the platform headers.

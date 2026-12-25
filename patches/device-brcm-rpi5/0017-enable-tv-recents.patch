@@ -1,0 +1,15 @@
+diff --git a/overlay/AndroidTvRpiOverlay/res/values/config.xml b/overlay/AndroidTvRpiOverlay/res/values/config.xml
+index 50cd550..3745926 100644
+--- a/overlay/AndroidTvRpiOverlay/res/values/config.xml
++++ b/overlay/AndroidTvRpiOverlay/res/values/config.xml
+@@ -25,4 +25,10 @@
+     <bool name="config_cecTvSendStandbyOnSleepEnabled_default">false</bool>
+     <bool name="config_cecTvSendStandbyOnSleepDisabled_default">true</bool>
+ 
++    <!-- Android TV ships with the recents surface disabled because its stock
++         Overview implementation has no TV surface.  This product installs the
++         TV recents activity and its SystemUI implementation, so the task list
++         and the native Recent apps action are available. -->
++    <bool name="config_hasRecents">true</bool>
++
+ </resources>

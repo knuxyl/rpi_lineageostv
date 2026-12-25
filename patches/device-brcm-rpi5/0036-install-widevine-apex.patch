@@ -1,0 +1,14 @@
+diff --git a/sepolicy/hal_drm_widevine.te b/sepolicy/hal_drm_widevine.te
+--- a/sepolicy/hal_drm_widevine.te
++++ b/sepolicy/hal_drm_widevine.te
+@@ -4,5 +4,10 @@ init_daemon_domain(hal_drm_widevine)
+ 
+ hal_server_domain(hal_drm_widevine, hal_drm)
+ 
++vndbinder_use(hal_drm_widevine);
++
++allow hal_drm_widevine mediacodec:fd use;
++allow hal_drm_widevine hal_allocator_server:fd use;
++
+ allow hal_drm_widevine mediadrm_vendor_data_file:file create_file_perms;
+ allow hal_drm_widevine mediadrm_vendor_data_file:dir create_dir_perms;

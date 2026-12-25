@@ -1,0 +1,18 @@
+# The whole-card image ends at the 512 MiB userdata placeholder, so a bigger
+# card has free space beyond every partition.  This service runs before /data
+# is mounted and gives p3 that space: it rewrites p3's MBR entry, resizes the
+# kernel's partition and grows the filesystem offline, all in one boot.
+#
+# exec_start waits for a oneshot service, so the filesystem is complete before
+# late-init continues to on fs and /data is mounted.  The helper has its own
+# domain in sepolicy/rpi5_resize.te, which the image needs because it runs
+# SELinux enforcing.
+service rpi5_resize /vendor/bin/rpi5-resize
+    class core
+    user root
+    capabilities SYS_ADMIN
+    oneshot
+    disabled
+
+on early-fs
+    exec_start rpi5_resize

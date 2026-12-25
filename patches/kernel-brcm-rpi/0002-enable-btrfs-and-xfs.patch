@@ -1,0 +1,15 @@
+diff --git a/common/arch/arm64/configs/android_rpi5_defconfig b/common/arch/arm64/configs/android_rpi5_defconfig
+--- a/common/arch/arm64/configs/android_rpi5_defconfig
++++ b/common/arch/arm64/configs/android_rpi5_defconfig
+@@ -7549,9 +7549,9 @@
+ # CONFIG_JBD2_DEBUG is not set
+ CONFIG_FS_MBCACHE=y
+ # CONFIG_JFS_FS is not set
+-# CONFIG_XFS_FS is not set
++CONFIG_BTRFS_FS=y
++CONFIG_XFS_FS=y
+ # CONFIG_GFS2_FS is not set
+ # CONFIG_OCFS2_FS is not set
+-CONFIG_BTRFS_FS=y
+ CONFIG_BTRFS_FS_POSIX_ACL=y
+ # CONFIG_BTRFS_FS_RUN_SANITY_TESTS is not set

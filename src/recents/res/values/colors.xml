@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     Copyright (C) 2026
+
+     SPDX-License-Identifier: Apache-2.0
+-->
+<resources>
+    <color name="recents_background">#80000000</color>
+    <color name="recents_card_background">#FF263238</color>
+    <color name="recents_card_title">#CCEEEEEE</color>
+    <color name="recents_text_shadow">#7F000000</color>
+</resources>

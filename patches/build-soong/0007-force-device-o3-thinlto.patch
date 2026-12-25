@@ -1,0 +1,15 @@
+diff --git a/rust/builder.go b/rust/builder.go
+--- a/rust/builder.go
++++ b/rust/builder.go
+@@ -405,6 +405,11 @@ func transformSrctoCrate(ctx android.ModuleContext, main android.Path, deps Path
+ 	rustcFlags = append(rustcFlags, flags.GlobalRustFlags.Flags)
+ 	implicits = append(implicits, flags.GlobalRustFlags.Deps...)
+ 	rustcFlags = append(rustcFlags, flags.RustFlags...)
++	if ctx.Device() {
++		// Keep the Pi 5 optimization and ThinLTO flags after module flags so a
++		// module cannot override them with -C opt-level=... or -C lto=....
++		rustcFlags = append(rustcFlags, "-C", "opt-level=3", "-C", "lto=thin")
++	}
+ 	if t.crateType != "" {
+ 		rustcFlags = append(rustcFlags, "--crate-type="+t.crateType)
+ 	}

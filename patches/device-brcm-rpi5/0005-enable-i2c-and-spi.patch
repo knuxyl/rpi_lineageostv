@@ -1,0 +1,20 @@
+diff --git a/boot/config.txt b/boot/config.txt
+index 250105d..ef286ab 100644
+--- a/boot/config.txt
++++ b/boot/config.txt
+@@ -18,13 +18,13 @@ dtoverlay=vc4-kms-v3d
+ dtoverlay=cma,cma-320
+ 
+ # I2C
+-#dtparam=i2c_arm=on
++dtparam=i2c_arm=on
+ 
+ # I2S
+ #dtparam=i2s=on
+ 
+ # SPI
+-#dtparam=spi=on
++dtparam=spi=on
+ 
+ # USB
+ dtoverlay=dwc2,dr_mode=peripheral

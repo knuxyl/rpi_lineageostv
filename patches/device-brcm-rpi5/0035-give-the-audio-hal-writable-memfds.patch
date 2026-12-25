@@ -1,0 +1,18 @@
+Give the audio HAL writable memfds
+
+The audio HAL's binder threads back their MessageQueues with memfd.  This
+kernel has no ashmem, so the memfd gets the generic tmpfs label and the HAL
+has no write access; ftruncate fails with EPERM and the HAL's threads cannot
+serves audio.  Give the HAL its own tmpfs type, as AOSP does for other
+domains.
+
+diff --git a/sepolicy/hal_audio_memfd.te b/sepolicy/hal_audio_memfd.te
+new file mode 100644
+--- /dev/null
++++ b/sepolicy/hal_audio_memfd.te
+@@ -0,0 +1,5 @@
++# The audio HAL backs its binder MessageQueues with memfd.  This kernel has
++# no ashmem, and without write access ftruncate fails with EPERM.
++type hal_audio_default_tmpfs, file_type;
++tmpfs_domain(hal_audio_default)
++

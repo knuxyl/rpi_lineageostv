@@ -1,0 +1,10 @@
+diff --git a/sepolicy/service_contexts b/sepolicy/service_contexts
+--- a/sepolicy/service_contexts
++++ b/sepolicy/service_contexts
+@@ -10,3 +10,6 @@
+ 
+ # Graphics
+ mapper/minigbm_gbm_mesa  u:object_r:hal_graphics_mapper_service:s0
++
++# Codec2
++android.hardware.media.c2.IComponentStore/ffmpeg  u:object_r:hal_codec2_service:s0

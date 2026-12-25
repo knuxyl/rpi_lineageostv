@@ -1,0 +1,114 @@
+--- a/services/core/java/com/android/server/wm/SnapshotController.java
++++ b/services/core/java/com/android/server/wm/SnapshotController.java
+@@ -118,8 +118,11 @@
+             Transition.ChangeInfo info = changeInfos.get(i);
+             // Intentionally skip record snapshot for changes originated from PiP.
+             if (info.mWindowingMode == WINDOWING_MODE_PINNED) continue;
+-            if (info.mContainer.isActivityTypeHome()) continue;
+             final Task task = info.mContainer.asTask();
++            // A HOME root task contains the launcher's leaf task; Recents asks
++            // for the snapshot by the leaf task id, so record and key it there.
++            final Task snapshotTask = task != null && task.isActivityTypeHome()
++                    ? task.getTopLeafTask() : task;
+             // Note that if this task is being transiently hidden, the snapshot will be captured at
+             // the end of the transient transition (see Transition#finishTransition()), because IME
+             // won't move be moved during the transition and the tasks are still live.
+@@ -129,7 +132,7 @@
+                     && !task.mTransitionController.isTransientHide(task)
+                     && (task.getBounds().equals(info.mAbsoluteBounds)
+                     || info.mDisplayId == task.mDisplayContent.mDisplayId)) {
+-                mTaskSnapshotController.recordSnapshot(task, info);
++                mTaskSnapshotController.recordSnapshot(snapshotTask, info);
+             }
+             // Won't need to capture activity snapshot in close transition.
+             if (isTransitionClose) {
+@@ -231,11 +234,14 @@
+         for (int i = changeInfos.size() - 1; i >= 0; --i) {
+             final WindowContainer wc = changeInfos.get(i).mContainer;
+             final Task task = wc.asTask();
++            final Task cacheTask = task != null && task.isActivityTypeHome()
++                    ? task.getTopLeafTask() : task;
+             if (task != null && wc.isVisibleRequested() && !task.inPinnedWindowingMode()) {
+-                final TaskSnapshot snapshot = mTaskSnapshotController.getSnapshot(task.mTaskId,
+-                        TaskSnapshotManager.RESOLUTION_ANY);
++                final TaskSnapshot snapshot = mTaskSnapshotController.getSnapshot(
++                        cacheTask.mTaskId, TaskSnapshotManager.RESOLUTION_ANY);
+                 if (snapshot != null) {
+-                    mTaskSnapshotController.removeAndDeleteSnapshot(task.mTaskId, task.mUserId);
++                    mTaskSnapshotController.removeAndDeleteSnapshot(
++                            cacheTask.mTaskId, cacheTask.mUserId);
+                 }
+             }
+         }
+--- a/services/core/java/com/android/server/wm/TaskSnapshotController.java
++++ b/services/core/java/com/android/server/wm/TaskSnapshotController.java
+@@ -32,7 +32,6 @@
+ import android.os.Trace;
+ import android.util.ArraySet;
+ import android.util.Slog;
+-import android.view.Display;
+ import android.window.ScreenCapture.ScreenCaptureParams;
+ import android.window.ScreenCaptureInternal;
+ import android.window.TaskSnapshot;
+@@ -176,13 +175,11 @@
+             if (initialUsage != REFERENCE_NONE) {
+                 snapshot.addReference(initialUsage);
+             }
+-            if (!task.isActivityTypeHome()) {
+-                final var updateCacheFunction = mOnlyCacheLowResSnapshot
+-                        ? updateLowResToCacheFunction(task, snapshot.getId()) : null;
+-                mPersister.persistSnapshotAndConvert(
+-                        task.mTaskId, task.mUserId, snapshot, updateCacheFunction);
+-                task.onSnapshotChanged(snapshot);
+-            }
++            final var updateCacheFunction = mOnlyCacheLowResSnapshot
++                    ? updateLowResToCacheFunction(task, snapshot.getId()) : null;
++            mPersister.persistSnapshotAndConvert(
++                    task.mTaskId, task.mUserId, snapshot, updateCacheFunction);
++            task.onSnapshotChanged(snapshot);
+         });
+     }
+
+@@ -445,7 +442,7 @@
+             mPersister.mSnapshotPersistQueue.prepareShutdown();
+             for (int i = 0; i < mService.mRoot.getChildCount(); i++) {
+                 mService.mRoot.getChildAt(i).forAllLeafTasks(task -> {
+-                    if (task.isVisible() && !task.isActivityTypeHome()) {
++                    if (task.isVisible()) {
+                         final SnapshotSupplier supplier = captureSnapshot(task,
+                                 true /* allowAppTheme */);
+                         if (supplier != null) {
+@@ -499,15 +496,8 @@
+         if (displayContent == null) {
+             return;
+         }
+-        // Allow taking snapshot of home when turning screen off to reduce the delay of waking from
+-        // secure lock to home.
+-        final boolean allowSnapshotHome = displayId == Display.DEFAULT_DISPLAY
+-                && mService.mPolicy.isKeyguardSecure(mService.mCurrentUserId);
+         mTmpTasks.clear();
+         displayContent.forAllLeafTasks(task -> {
+-            if (!allowSnapshotHome && task.isActivityTypeHome()) {
+-                return;
+-            }
+             // Since RecentsAnimation will handle task snapshot while switching apps with the best
+             // capture timing (e.g. IME window capture), No need additional task capture while task
+             // is controlled by RecentsAnimation.
+--- a/services/core/java/com/android/server/wm/RecentTasks.java
++++ b/services/core/java/com/android/server/wm/RecentTasks.java
+@@ -1146,6 +1146,15 @@
+                     && (rootTask == null || !rootTask.isActivityTypeHomeOrRecents())) {
+                 if (TaskPersister.DEBUG) Slog.d(TAG, "adding to persistentTaskIds task=" + task);
+                 persistentTaskIds.add(task.mTaskId);
++            } else if (rootTask != null && rootTask.isActivityTypeHome()) {
++                // Recents keys the HOME snapshot by the launcher's leaf task.
++                final Task leafTask = rootTask.getTopLeafTask();
++                if (leafTask != null) {
++                    if (TaskPersister.DEBUG) {
++                        Slog.d(TAG, "adding to persistentTaskIds home leaf task=" + leafTask);
++                    }
++                    persistentTaskIds.add(leafTask.mTaskId);
++                }
+             } else {
+                 if (TaskPersister.DEBUG) {
+                     Slog.d(TAG, "omitting from persistentTaskIds task="

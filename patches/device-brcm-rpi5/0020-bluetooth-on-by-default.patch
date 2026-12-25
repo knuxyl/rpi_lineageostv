@@ -1,0 +1,28 @@
+diff --git a/overlay/SettingsProviderTvRpiOverlay/res/values/defaults.xml b/overlay/SettingsProviderTvRpiOverlay/res/values/defaults.xml
+--- a/overlay/SettingsProviderTvRpiOverlay/res/values/defaults.xml
++++ b/overlay/SettingsProviderTvRpiOverlay/res/values/defaults.xml
+@@ -21,6 +21,9 @@
+     <!-- Default for Settings.Global.DEVICE_NAME $1=MODEL -->
+     <string name="def_device_name_simple">Raspberry Pi 5</string>
+ 
++    <!-- Bluetooth on by default so Remotes & accessories is usable on first boot -->
++    <bool name="def_bluetooth_on">true</bool>
++
+     <!-- Disable location by default -->
+     <integer name="def_location_mode">0</integer>
+ 
+diff --git a/overlay/SettingsProviderRpiOverlay/res/values/defaults.xml b/overlay/SettingsProviderRpiOverlay/res/values/defaults.xml
+index fb75787..0a08105 100644
+--- a/overlay/SettingsProviderRpiOverlay/res/values/defaults.xml
++++ b/overlay/SettingsProviderRpiOverlay/res/values/defaults.xml
+@@ -21,8 +21,8 @@
+     <!-- Default for Settings.Global.DEVICE_NAME $1=MODEL -->
+     <string name="def_device_name_simple">Raspberry Pi 5</string>
+ 
+-    <!-- Disable bluetooth by default -->
+-    <bool name="def_bluetooth_on">false</bool>
++    <!-- Bluetooth on by default so Remotes & accessories is usable on first boot -->
++    <bool name="def_bluetooth_on">true</bool>
+ 
+     <!-- Disable location by default -->
+     <integer name="def_location_mode">0</integer>

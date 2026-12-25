@@ -1,0 +1,133 @@
+--- a/cec/cecport
++++ b/cec/cecport
+@@ -40,8 +40,8 @@
+ # Quick Start+ on, the TV never says it is off):
+ #   TV off -> Pi sleeps: the TV broadcasts <Standby>. Android's playback device ignores it while it
+ #     is the active source unless persist.sys.hdmi.keep_awake=false (its default keeps a wake lock,
+-#     "HdmiCecLocalDevicePlayback", and refuses standby), so the script keeps that property false.
+-#     It only takes effect when HdmiControlService starts, i.e. after the next reboot.
++#     "HdmiCecLocalDevicePlayback", and refuses standby), so cecport.rc sets that property false at
++#     boot.
+ #   No kernel suspend: that wake lock was also what kept the Pi out of suspend. This kernel offers
+ #     deep suspend, and a Pi suspended that way drops off the network and does not come back without
+ #     a power cycle. So the script holds the kernel wake lock $NOSUSPEND: Android still sleeps (screen
+@@ -67,17 +67,17 @@
+ #       setprop persist.sys.hdmi.keep_awake ""; reboot
+ #
+ 
+-: "${LOGFILE:=/data/local/tmp/cecport.log}"
+-
+-# Logs to logcat (tag cec-port) and to a file, because the framework restart this script can trigger
+-# rotates the small logcat buffer and the lines would be gone. Past 100 KB the file is cut down to
+-# its newest 200 lines.
++# Logs to logcat (tag cec-port). No file log: /data/local/tmp is shell_data_file,
++# which a vendor domain may not write under enforcing.
+ say() {
+   log -p i -t cec-port "$*"
+-  echo "$(date "+%F %T") $*" >> $LOGFILE
+-  if [ "$(wc -c < $LOGFILE)" -gt 100000 ]; then
+-    tail -n 200 $LOGFILE > $LOGFILE.tmp && mv $LOGFILE.tmp $LOGFILE
+-  fi
++}
++
++# A vendor domain may not set sys.powerctl; cecport.rc performs the reboot when
++# this vendor property fires.
++request_reboot() {
++  sync
++  setprop vendor.cec_port.reboot 1
+ }
+ PROP=persist.vendor.hdmi.cec_device
+ GUARD=persist.vendor.cec_port.guard
+@@ -267,13 +267,11 @@
+ done
+ say "watching HDMI ports, CEC on $(getprop $PROP), audio on $(getprop $AUDIO)"
+ 
+-# Power sync (see the header). Only let the TV's <Standby> put Android to sleep once suspend is blocked.
++# Power sync (see the header). cecport.rc sets persist.sys.hdmi.keep_awake=false at boot,
++# because a vendor domain may not set a system property; this script only takes the
++# kernel wake lock once suspend is blocked.
+ if echo $NOSUSPEND > /sys/power/wake_lock 2>/dev/null; then
+   say "holding kernel wake lock $NOSUSPEND: Android may sleep, the Pi will not suspend"
+-  if [ "$(getprop persist.sys.hdmi.keep_awake)" != false ]; then
+-    setprop persist.sys.hdmi.keep_awake false
+-    say "set persist.sys.hdmi.keep_awake=false: the TV's Standby will put the Pi to sleep after the next reboot"
+-  fi
+ else
+   say "could not take kernel wake lock $NOSUSPEND: a TV Standby may suspend the Pi and drop it off the network"
+ fi
+@@ -359,19 +357,33 @@
+     wd_gaveup=
+     return
+   fi
+-  wprev=$wd_prev
+-  wd_prev=$we
+-  # First look since the last restart or since the clock last worked: only a baseline. It must not
+-  # reset the try counter, or a clock that never recovers would be restarted forever.
+-  [ -z "$wprev" ] && return
+-  if [ "$we" -lt $((wprev + WD_GROW)) ]; then
+-    wd_tries=0
+-    wd_gaveup=
+-    return
++  # A null audio policy manager means the HAL never opened the output, so no thread exists whose
++  # error count could grow; restart straight away instead of waiting for a growth that cannot come.
++  apm_null=
++  if [ -n "$want" ] && $DUMPSYS media.audio_policy 2>/dev/null | grep -q 'AudioPolicyManager: 0x0'; then
++    apm_null=1
++  fi
++  if [ -z "$apm_null" ]; then
++    wprev=$wd_prev
++    wd_prev=$we
++    # First look since the last restart or since the clock last worked: only a baseline. It must not
++    # reset the try counter, or a clock that never recovers would be restarted forever.
++    [ -z "$wprev" ] && return
++    if [ "$we" -lt $((wprev + WD_GROW)) ]; then
++      wd_tries=0
++      wd_gaveup=
++      return
++    fi
+   fi
+ 
+   if [ $wd_tries -ge $WD_MAX ]; then
+-    [ -z "$wd_gaveup" ] && say "audio clock still stuck after $WD_MAX restarts (n=0, errors $wprev -> $we), leaving it"
++    if [ -z "$wd_gaveup" ]; then
++      if [ -n "$apm_null" ]; then
++        say "audio policy manager still null after $WD_MAX restarts, leaving it"
++      else
++        say "audio clock still stuck after $WD_MAX restarts (n=0, errors $wprev -> $we), leaving it"
++      fi
++    fi
+     wd_gaveup=1
+     return
+   fi
+@@ -379,7 +391,11 @@
+   [ $((wnow - wd_last)) -lt $WD_GAP ] && return
+   wd_tries=$((wd_tries + 1))
+   wd_last=$wnow
+-  say "audio clock stuck (n=0, errors $wprev -> $we): restarting the audio services (try $wd_tries of $WD_MAX)"
++  if [ -n "$apm_null" ]; then
++    say "audio policy manager is null (no output thread): restarting the audio services (try $wd_tries of $WD_MAX)"
++  else
++    say "audio clock stuck (n=0, errors $wprev -> $we): restarting the audio services (try $wd_tries of $WD_MAX)"
++  fi
+   restart_audio
+   verify_audio
+   wd_prev=
+@@ -439,8 +455,7 @@
+   fi
+ 
+   say "recovery switch failed, falling back to a reboot"
+-  sync
+-  setprop sys.powerctl reboot,cec-port
++  request_reboot
+   sleep 60
+ }
+ 
+@@ -587,7 +602,6 @@
+   say "switch failed, falling back to a reboot"
+   setprop $PROP $want
+   setprop $AUDIO "$(audio_for "$want")"
+-  sync
+-  setprop sys.powerctl reboot,cec-port
++  request_reboot
+   sleep 60
+ done

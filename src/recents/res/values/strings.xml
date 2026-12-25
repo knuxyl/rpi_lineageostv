@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     Copyright (C) 2026
+
+     SPDX-License-Identifier: Apache-2.0
+-->
+<resources>
+    <string name="app_name">Recent apps</string>
+    <string name="empty">No recent apps</string>
+    <string name="dismiss">Dismiss</string>
+    <string name="close_all">Close all</string>
+</resources>

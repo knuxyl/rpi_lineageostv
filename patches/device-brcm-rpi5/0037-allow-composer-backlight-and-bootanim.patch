@@ -1,0 +1,19 @@
+Allow the display composer to read the backlight directory and boot animation state
+
+drmhwc reads the backlight class directory before it looks at any panel node;
+the class directory itself is generic sysfs. It also reads
+service.bootanim.exit to defer the backlight until the boot animation ends.
+
+diff --git a/sepolicy/hal_graphics_composer_default.te b/sepolicy/hal_graphics_composer_default.te
+--- a/sepolicy/hal_graphics_composer_default.te
++++ b/sepolicy/hal_graphics_composer_default.te
+@@ -13,3 +13,9 @@
+ allow hal_graphics_composer_default sysfs_leds:lnk_file read;
+ allow hal_graphics_composer_default sysfs_leds:file rw_file_perms;
+ allow hal_graphics_composer_default sysfs_leds:dir r_dir_perms;
++
++# drmhwc reads the backlight class directory before it looks at any panel
++# node; the class directory itself is generic sysfs.  It also reads
++# service.bootanim.exit to defer the backlight until the boot animation ends.
++allow hal_graphics_composer_default sysfs:dir r_dir_perms;
++get_prop(hal_graphics_composer_default, bootanim_system_prop)

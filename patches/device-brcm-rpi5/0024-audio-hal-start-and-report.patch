@@ -1,0 +1,23 @@
+diff --git a/audio/android.hardware.audio.service.rpi.rc b/audio/android.hardware.audio.service.rpi.rc
+index c7b215d..b25c6a6 100644
+--- a/audio/android.hardware.audio.service.rpi.rc
++++ b/audio/android.hardware.audio.service.rpi.rc
+@@ -1,5 +1,8 @@
+ service vendor.audio-rpi /apex/com.android.hardware.audio.rpi/bin/hw/android.hardware.audio.service.rpi
+     class hal
++    # Keep a linker or start failure in dmesg, where it is visible without
++    # logcat (this service is what registers the Bluetooth audio provider).
++    stdio_to_kmsg
+     user audioserver
+     # media gid needed for /dev/fm (radio) and for /data/misc/media (tee)
+     group audio camera drmrpc inet media mediadrm net_bt net_bt_admin net_bw_acct wakelock context_hub
+@@ -12,6 +15,9 @@ service vendor.audio-rpi /apex/com.android.hardware.audio.rpi/bin/hw/android.har
+ 
+ service vendor.audio-effect-rpi /apex/com.android.hardware.audio.rpi/bin/hw/android.hardware.audio.effect.service.rpi
+     class hal
++    # Keep a linker or start failure in dmesg, where it is visible without
++    # logcat (this service is what registers the Bluetooth audio provider).
++    stdio_to_kmsg
+     user audioserver
+     # media gid needed for /dev/fm (radio) and for /data/misc/media (tee)
+     group audio media

@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     Copyright (C) 2026
+
+     SPDX-License-Identifier: Apache-2.0
+-->
+<com.android.tv.recents.TaskCardView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="@dimen/recents_card_width"
+    android:layout_height="wrap_content"
+    android:clipChildren="false"
+    android:clipToPadding="false"
+    android:focusable="true"
+    android:focusableInTouchMode="true"
+    android:nextFocusDown="@id/close_all"
+    android:orientation="vertical">
+
+    <LinearLayout
+        android:id="@+id/card_info_field"
+        android:layout_width="match_parent"
+        android:layout_height="@dimen/recents_title_height"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <ImageView
+            android:id="@+id/card_extra_badge"
+            android:layout_width="@dimen/recents_badge_size"
+            android:layout_height="@dimen/recents_badge_size"
+            android:layout_marginEnd="8dp"
+            android:scaleType="fitCenter" />
+
+        <TextView
+            android:id="@+id/card_title_text"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:fontFamily="sans-serif"
+            android:singleLine="true"
+            android:shadowColor="@color/recents_text_shadow"
+            android:shadowDx="0"
+            android:shadowDy="0"
+            android:shadowRadius="5"
+            android:textColor="@color/recents_card_title"
+            android:textSize="@dimen/recents_title_text_size" />
+    </LinearLayout>
+
+    <FrameLayout
+        android:id="@+id/card_view_thumbnail"
+        android:layout_width="@dimen/recents_card_width"
+        android:layout_height="@dimen/recents_screenshot_height"
+        android:background="@drawable/card_background"
+        android:clipToOutline="true">
+
+        <ImageView
+            android:id="@+id/card_view_image"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:contentDescription="@null"
+            android:scaleType="centerCrop" />
+    </FrameLayout>
+
+    <LinearLayout
+        android:id="@+id/dismiss_area"
+        android:layout_width="match_parent"
+        android:layout_height="@dimen/recents_dismiss_height"
+        android:alpha="0"
+        android:clickable="true"
+        android:contentDescription="@string/dismiss"
+        android:focusable="true"
+        android:focusableInTouchMode="true"
+        android:gravity="center"
+        android:nextFocusDown="@id/close_all"
+        android:orientation="horizontal">
+
+        <ImageView
+            android:id="@+id/dismiss_icon"
+            android:layout_width="@dimen/recents_dismiss_icon_size"
+            android:layout_height="@dimen/recents_dismiss_icon_size"
+            android:contentDescription="@null"
+            android:src="@drawable/ic_dismiss" />
+
+        <TextView
+            android:id="@+id/card_dismiss_text"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="6dp"
+            android:duplicateParentState="true"
+            android:fontFamily="sans-serif"
+            android:text="@string/dismiss"
+            android:textColor="@color/recents_control_text"
+            android:textSize="@dimen/recents_dismiss_text_size" />
+    </LinearLayout>
+</com.android.tv.recents.TaskCardView>

@@ -1,0 +1,12 @@
+diff --git a/resize/rpi5-resize.rc b/resize/rpi5-resize.rc
+--- a/resize/rpi5-resize.rc
++++ b/resize/rpi5-resize.rc
+@@ -15,3 +15,8 @@
+ 
+ on early-fs
+     exec_start rpi5_resize
++
++on post-fs-data
++    # The platform loads persist.* here; clear an ANGLE value before
++    # SurfaceFlinger starts in on boot.
++    setprop persist.graphics.egl ""

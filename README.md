@@ -5,6 +5,7 @@ Stock (microg), Gapps Minimal, Gapps Full, and Google TV
 
 AI Sloppified. Works.
 
+(markdown dont like tree, i dont care to learn how to fix)
 You will need vendor/ folder with
 vendor/
 ├── apps/

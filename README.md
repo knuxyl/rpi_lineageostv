@@ -5,6 +5,8 @@ Stock (microg), Gapps Minimal, Gapps Full, and Google TV
 
 AI Sloppified but works
 
+VLC in all images, F-Droid and Aurora Store in stock image
+
 All rpi 5 optimization flags used (-mcpu, -flto, -O3, etc) and tested (no lto on kernel, problems)
 
 Bluetooth, WiFi, USB confirmed working.

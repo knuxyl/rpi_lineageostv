@@ -9,6 +9,8 @@ AI Sloppified but works
 
 VLC in all images, F-Droid and Aurora Store in stock image
 
+Widevine L3
+
 All rpi 5 optimization flags used (-mcpu, -flto, -O3, etc) and tested (no lto on kernel, problems)
 
 Bluetooth, WiFi, USB confirmed working.

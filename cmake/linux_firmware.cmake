@@ -1,0 +1,27 @@
+# linux-firmware: the firmware for the USB Wi-Fi drivers.  The release option
+# downloads the snapshot archive; OFF clones the main branch.  The packer
+# copies the needed directories into /system/etc/firmware.
+if(NOT "${LINUX-FIRMWARE-PATH}" STREQUAL "")
+  if(NOT EXISTS "${LINUX-FIRMWARE-PATH}")
+    message(FATAL_ERROR "linux_firmware.cmake: LINUX-FIRMWARE-PATH does not exist: ${LINUX-FIRMWARE-PATH}")
+  endif()
+  set(LINUX_FIRMWARE_DIR "${LINUX-FIRMWARE-PATH}")
+else()
+  set(LINUX_FIRMWARE_DIR "${LINEAGEOSTV_DEPS}/linux-firmware")
+endif()
+if("${LINUX-FIRMWARE-RELEASE}")
+  set(LINUX_FIRMWARE_RELEASE ON)
+  set(LINUX_FIRMWARE_URL "https://mirrors.edge.kernel.org/pub/linux/kernel/firmware/linux-firmware-20251125.tar.gz")
+  set(LINUX_FIRMWARE_SHA256 "e5584ec015679b92595b5b93e61842e30a91c7b0d30c1f4ddf1d982797e191d5")
+  set(LINUX_FIRMWARE_GIT_URL "")
+  set(LINUX_FIRMWARE_REF "")
+else()
+  set(LINUX_FIRMWARE_RELEASE OFF)
+  set(LINUX_FIRMWARE_URL "")
+  set(LINUX_FIRMWARE_GIT_URL "https://git.kernel.org/pub/scm/linux/kernel/git/firmware/linux-firmware.git")
+  set(LINUX_FIRMWARE_REF "main")
+endif()
+lineageostv_fetch_source(LINUX_FIRMWARE)
+
+set(LINUX_FIRMWARE_SUBDIRS ath10k mediatek rtw88 rtw89)
+set(LINUX_FIRMWARE_ROOT_FILES htc_7010.fw htc_9271.fw)
